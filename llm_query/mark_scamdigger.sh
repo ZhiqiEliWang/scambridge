@@ -1,0 +1,7 @@
+python llm_query/llm_marking.py \
+    --markers_file llm_query/markers.json \
+    --raw_data_directory data/raw_data/scamdigger_scams_messages.csv \
+    --llm gemini-2.5-flash \
+    --test \
+    --output_directory data/llm_data \
+    --output_file scamdigger_scams_messages_marked.json
