@@ -1,0 +1,20 @@
+{
+    "name": "Scam Marker v1",
+    "source": "https://chatgpt.com/share/689e30ac-4400-8005-946c-08112a730bc1",
+    "markers": {
+        "early_excessive_affection": "Over-the-top affection and pet names in early conversation (e.g., 'my love', 'darling') indicating rapid intimacy-building.",
+        "flowery_exaggerated_language": "Highly poetic, overly romantic, or unrealistic compliments and promises, often sounding scripted.",
+        "secrecy_and_isolation": "Requests to keep the relationship private or discourage contact with others about the relationship.",
+        "move_off_platform": "Pushes to switch communication to personal channels like email, WhatsApp, or SMS early in the conversation.",
+        "request_personal_info": "Asks for sensitive personal information such as full name, address, or travel details early in the chat.",
+        "awkward_or_non_native_language": "Grammar, spelling, or phrasing errors inconsistent with claimed identity, or repeated scripted phrases.",
+        "contrived_personal_backstory": "Too-perfect or tragic life story (e.g., widowed professional working overseas) matching known scammer templates.",
+        "vague_or_inconsistent_details": "Avoids giving specific answers or provides inconsistent personal information across messages.",
+        "urgent_crisis_story": "Mentions sudden emergencies requiring financial help, such as medical issues or travel problems.",
+        "financial_request": "Direct or indirect request for money, often with urgency and unusual payment methods.",
+        "emotional_blackmail": "Guilt-tripping, pressuring, or making the victim feel responsible for scammer's well-being or relationship survival.",
+        "future_reward_promise": "Promises of future marriage, wealth, or happiness in exchange for current help or financial support.",
+        "overuse_positive_adjectives": "Frequent self-description with positive traits like 'caring', 'honest', 'loving', often in a formulaic way.",
+        "scripted_conversation_flow": "Patterned sequence from romantic talk to urgent request, resembling known scam scripts."
+    }
+}
