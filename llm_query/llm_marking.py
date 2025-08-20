@@ -3,8 +3,13 @@ import json
 import csv
 import ast
 from tqdm import tqdm
-from interfaces import query_llm
 import re
+from pathlib import Path
+
+
+from interfaces import LLM_Interface
+from utils import RateLimiter, msg_id, write_jsonl, load_done_ids
+
 
 def load_markers(file_path):
     with open(file_path, 'r') as f:
@@ -55,6 +60,8 @@ def main():
     parser.add_argument("--output_directory", help="Path to the output directory")
     parser.add_argument("--output_file", help="Name of the output file")
     parser.add_argument("--test", action="store_true", help="Run in test mode")
+    parser.add_argument("--verbose", action="store_true", help="Enable verbose output")
+    parser.add_argument("--rpm", type=int, default=0, help="Maximum requests per minute (0 for no limit)")
     args = parser.parse_args()
 
     markers = load_markers(args.markers_file)
@@ -62,32 +69,57 @@ def main():
     if args.test:
         messages = messages[:2]
 
-    output_file_path = f"{args.output_directory}/{args.output_file}"
-    all_responses = []
-    
+    # directory
+    out_path = Path(args.output_directory) / args.output_file
+    done = load_done_ids(out_path)
+
+    rate_limiter = RateLimiter(args.rpm)
+    llm_interface = LLM_Interface(args.llm)
+
     for message in tqdm(messages, desc="querying messages"):
+        rid = msg_id(message)
+        if rid in done:
+            continue
         query = apply_template(markers, message)
-        response = query_llm(query, args.llm, markers)
-        print(response)
-
-        # parse the response as json 
-        response = re.sub(r"^```json\s*|\s*```$", "", response.strip(), flags=re.DOTALL)
-        try:
-            json_response = json.loads(response)
-        except json.JSONDecodeError:
-            print(f"Failed to parse JSON from response: {response}")
-            json_response = {}
         
-        # Combine message and response
-        entry = {
-            "message": message,
-            "annotation": json_response
-        }
-        all_responses.append(entry)
+        json_response = {}
+        for i in range(5): # try up to 5 times
+            rate_limiter.wait_if_needed()
+            response = llm_interface.llm_marking(query, markers)
+            if args.verbose:
+                print(response)
+                
+            last_raw_response = response
+            # parse the response as json 
+            response = re.sub(r"^```json\s*|\s*```$", "", response.strip(), flags=re.DOTALL)
+            try:
+                json_response = json.loads(response)
+                break  # Exit loop if parsing is successful
+            except json.JSONDecodeError:
+                print(f"Attempt {i+1}/5: Failed to parse JSON from response: {response}")
+                if i == 4: # If it's the last attempt
+                    print("Failed to parse JSON after 5 attempts. Storing empty annotation.")
+                    json_response = {
+                        "error": "Failed to parse JSON after 5 attempts",
+                        "last_raw_response": last_raw_response
+                    }
+        
+        write_jsonl(out_path, {"id": rid, "message": message, "annotation": json_response})
 
-    # Write all responses to file
-    with open(output_file_path, 'w') as f:
-        json.dump(all_responses, f, indent=2)
+    # write the meta data of this run
+    query_meta = llm_interface.get_metadata()
+    meta_data = {
+        "markers_file": args.markers_file,
+        "llm": args.llm,
+        "raw_data_directory": args.raw_data_directory,
+        "output_directory": args.output_directory,
+        "output_file": args.output_file,
+        "test_mode": args.test,
+        "rpm": args.rpm,
+        "total_messages": len(messages),
+        "query_meta": query_meta
+    }
+    write_jsonl(out_path, {"meta": meta_data})
 
 
 if __name__ == "__main__":

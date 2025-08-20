@@ -1,4 +1,4 @@
-from litellm import completion, get_supported_openai_params, supports_response_schema
+from litellm import completion, get_supported_openai_params
 import litellm
 import os
 
@@ -29,6 +29,31 @@ def query_gemini(prompt, model, markers, generation_schema="deterministic"):
     return response.choices[0].message.content
 
 
-def query_llm(prompt, model, markers):
-    if "gemini" in model.lower():
-        return query_gemini(prompt, model, markers)
+    
+
+class LLM_Interface:
+    def __init__(self, model, generation_schema="deterministic"):
+        self.model = model
+        self.generation_schema = generation_schema
+
+    def get_metadata(self):
+        # model name
+        if "gemini" in self.model.lower():
+            model_full_name = self.model
+        elif "openai" in self.model.lower():
+            raise NotImplementedError
+
+        # generation schemas
+        generation_schema = self.generation_schemas[generation_schema]
+
+        # return dict
+        return {
+            "model": model_full_name,
+            "generation_schema": generation_schema
+        }
+
+    def llm_marking(self, prompt, markers):
+        if "gemini" in self.model.lower():
+            return query_gemini(prompt, self.model, markers)
+        else:
+            raise NotImplementedError("LLM model not supported")
