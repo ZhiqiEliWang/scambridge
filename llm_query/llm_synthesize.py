@@ -155,6 +155,9 @@ def main():
     args.scam_config_file = Path(args.output_directory) / args.scam_config_file
     args.non_scam_config_file = Path(args.output_directory) / args.non_scam_config_file
 
+    Path(args.output_directory).mkdir(parents=True, exist_ok=True)
+
+
     # Load scam attributes (markers) from the configuration file if it exists
     scam_scenarios = []
     if args.scam_config_file.is_file():
