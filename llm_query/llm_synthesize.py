@@ -210,6 +210,7 @@ def main():
     id = 0
     for scenario in tqdm(scam_scenarios, desc="Generating scam samples"):
         if id in done:
+            id += 1
             continue
         for i in range(5):
             rate_limiter.wait_if_needed()
@@ -233,6 +234,7 @@ def main():
 
     for scenario in tqdm(non_scam_scenarios, desc="Generating non-scam samples"):
         if id in done:
+            id += 1
             continue
         for i in range(5):
             rate_limiter.wait_if_needed()

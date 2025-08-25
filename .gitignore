@@ -1,1 +1,3 @@
 *.pyc
+data/llm_data/*.jsonl
+data/ # Or ignore entire data directory
