@@ -8,13 +8,10 @@ from pathlib import Path
 
 
 from interfaces import LLM_Interface
-from utils import RateLimiter, msg_id, write_jsonl, load_done_ids
+from utils import RateLimiter, msg_id, write_jsonl, load_done_ids, load_markers
 
 
-def load_markers(file_path):
-    with open(file_path, 'r') as f:
-        d = json.load(f)
-    return d.get("markers", None)
+
 
 def load_messages(file_path):
     # read the messages column of the csv file
@@ -74,14 +71,16 @@ def main():
     done = load_done_ids(out_path)
 
     rate_limiter = RateLimiter(args.rpm)
-    llm_interface = LLM_Interface(args.llm)
+    llm_interface = LLM_Interface(args.llm, generation_schema="deterministic")
 
     for message in tqdm(messages, desc="querying messages"):
         rid = msg_id(message)
         if rid in done:
             continue
         query = apply_template(markers, message)
-        
+        if args.verbose:
+            print(f"Query for message ID {rid}:\n{query}\n")
+
         json_response = {}
         for i in range(5): # try up to 5 times
             rate_limiter.wait_if_needed()

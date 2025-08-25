@@ -48,3 +48,8 @@ def load_done_ids(path):
             except Exception:
                 continue
     return done
+
+def load_markers(file_path):
+    with open(file_path, 'r') as f:
+        d = json.load(f)
+    return d.get("markers", None)

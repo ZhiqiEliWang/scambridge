@@ -1,0 +1,18 @@
+{
+  "name": "Benign Marker v1",
+  "source": "https://chatgpt.com/share/689e30ac-4400-8005-946c-08112a730bc1",
+  "markers": {
+    "lighthearted_openers": "Playful or casual opening lines, often referencing profile details or shared interests (e.g., 'So you like hiking too?').",
+    "reciprocal_questioning": "Balanced back-and-forth where both participants ask and answer questions to get to know each other.",
+    "situational_humor": "Use of jokes, puns, or light teasing tied to context (e.g., profile photos, app quirks, or common experiences).",
+    "gradual_self_disclosure": "Sharing personal details progressively (e.g., job, hobbies, favorite shows) without oversharing too quickly.",
+    "shared_popculture_references": "Mentions of movies, music, memes, or trending cultural topics as conversational anchors.",
+    "emoji_and_tone_markers": "Use of emojis, GIFs, or expressive punctuation to signal tone and soften intent (e.g., 'haha 😊').",
+    "logistical_coordination": "Casual discussion of availability or tentative planning to meet, framed realistically and without urgency.",
+    "compliments_specific": "Compliments tied to specific traits or interests (e.g., 'That's a cool guitar in your picture') rather than generic exaggerated praise.",
+    "playful_flirtation": "Subtle teasing or light innuendo that develops gradually rather than instant declarations of love.",
+    "contextual_grounding": "Anchoring conversation in shared reality (e.g., 'I'm grabbing coffee before work', 'It's raining here today').",
+    "acknowledging_boundaries": "Respectful responses when the other person declines, pauses, or redirects conversation topics.",
+    "varied_topic_exploration": "Switching naturally between multiple topics (work, hobbies, daily life) instead of focusing narrowly on intimacy."
+  }
+}
