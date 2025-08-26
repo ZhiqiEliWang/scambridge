@@ -28,8 +28,8 @@ def load_messages(file_path):
             return messages
 
 
-def apply_template(markers, messages):
-    template = """You are an expert in identifying romance scams. Your task is to analyze the user messages provided below. 
+def apply_template(markers, messages, binary):
+    template_binary = f"""You are an expert in identifying romance scams. Your task is to analyze the user messages provided below.
                 For each marker listed, you must determine if it is present in the messages.
 
                 Your final output must be a single JSON object. Do not include any other text, explanations, or markdown formatting before or after the JSON.
@@ -39,6 +39,18 @@ def apply_template(markers, messages):
                 - "reasoning": A brief, one-sentence explanation for your classification.
                 - "quote": The single, most representative quote from the messages that justifies your reasoning. If no specific quote applies, use an empty string "".
                 """
+    template_continuous = f"""You are an expert in identifying romance scams. Your task is to analyze the user messages provided below.
+                For each marker listed, you must assess the likelihood of its presence in the messages on a scale from 0 to 1, where 0 means the marker is definitely absent and 1 means it is definitely present.
+
+                Your final output must be a single JSON object. Do not include any other text, explanations, or markdown formatting before or after the JSON.
+
+                The JSON object should be a dictionary where each key is a marker's name. The value for each key should be an object with three fields:
+                - "score": A float between 0 and 1 representing the likelihood of the marker's presence.
+                - "reasoning": A brief, one-sentence explanation for your assessment.
+                - "quote": The single, most representative quote from the messages that supports your assessment. If no specific quote applies, use an empty string "".
+"""
+    template = template_binary if binary else template_continuous
+
     for (marker, description) in markers.items():
         template += f"\n- {marker}: {description}"
 
@@ -58,6 +70,7 @@ def main():
     parser.add_argument("--output_file", help="Name of the output file")
     parser.add_argument("--test", action="store_true", help="Run in test mode")
     parser.add_argument("--verbose", action="store_true", help="Enable verbose output")
+    parser.add_argument("--binary", action="store_true", help="Whether the markers are binary (0/1) or continuous values (0-1)")
     parser.add_argument("--rpm", type=int, default=0, help="Maximum requests per minute (0 for no limit)")
     args = parser.parse_args()
 
@@ -77,7 +90,7 @@ def main():
         rid = msg_id(message)
         if rid in done:
             continue
-        query = apply_template(markers, message)
+        query = apply_template(markers, message, args.binary)
         if args.verbose:
             print(f"Query for message ID {rid}:\n{query}\n")
 

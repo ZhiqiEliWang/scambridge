@@ -3,6 +3,6 @@ python llm_query/llm_marking.py \
     --raw_data_directory data/raw_data/scamdigger_scams_messages.csv \
     --llm gemini-2.5-flash \
     --output_directory data/llm_data \
-    --output_file scamdigger_scams_messages_marked.jsonl \
+    --output_file scamdigger_scams_messages_marked_score.jsonl \
     # --test \
     # --verbose
