@@ -1,7 +1,7 @@
 import time
 from collections import deque
 from pathlib import Path
-import json, hashlib
+import json, hashlib, csv, ast
 
 class RateLimiter:
     def __init__(self, max_requests_per_minute):
@@ -53,3 +53,35 @@ def load_markers(file_path):
     with open(file_path, 'r') as f:
         d = json.load(f)
     return d.get("markers", None)
+
+def mkdir_p(path):
+    Path(path).mkdir(parents=True, exist_ok=True)
+
+def load_csv(file_path):
+    """
+    Reading a csv file. Mostly used for reading external datasets that comes as csv
+    """
+    # read the messages column of the csv file
+    def is_list_literal_string(s):
+        return isinstance(s, str) and s.strip().startswith("[") and s.strip().endswith("]")
+
+    with open(file_path, 'r') as f:
+        reader = csv.DictReader(f)
+        messages = [row['messages'] for row in reader]
+
+        if is_list_literal_string(messages[0]): # parse messages from string to list
+            return [ast.literal_eval(msg) for msg in messages]
+        else:
+            return messages
+
+def load_jsonl(file_path):
+    """
+    Reading a JSONL (JSON Lines) file. Each line in the file should be a valid JSON object.
+    """
+    ret = []
+    with open(file_path, 'r') as f:
+        for line in f:
+            line_json = json.loads(line)
+            if "messages" in line_json:
+                ret.append((line_json["id"], line_json["messages"]))
+    return ret

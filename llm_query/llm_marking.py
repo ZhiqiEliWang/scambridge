@@ -1,7 +1,5 @@
 import argparse
 import json
-import csv
-import ast
 from tqdm import tqdm
 import re
 from pathlib import Path
@@ -9,38 +7,8 @@ from pathlib import Path
 
 from interfaces import LLM_Interface
 from utils import RateLimiter, msg_id, write_jsonl, load_done_ids, load_markers
+from utils import mkdir_p, load_csv, load_jsonl
 
-
-
-
-def load_csv(file_path):
-    """
-    Reading a csv file. Mostly used for reading external datasets that comes as csv
-    """
-    # read the messages column of the csv file
-    def is_list_literal_string(s):
-        return isinstance(s, str) and s.strip().startswith("[") and s.strip().endswith("]")
-
-    with open(file_path, 'r') as f:
-        reader = csv.DictReader(f)
-        messages = [row['messages'] for row in reader]
-
-        if is_list_literal_string(messages[0]): # parse messages from string to list
-            return [ast.literal_eval(msg) for msg in messages]
-        else:
-            return messages
-
-def load_jsonl(file_path):
-    """
-    Reading a JSONL (JSON Lines) file. Each line in the file should be a valid JSON object.
-    """
-    ret = []
-    with open(file_path, 'r') as f:
-        for line in f:
-            line_json = json.loads(line)
-            if "messages" in line_json:
-                ret.append((line_json["id"], line_json["messages"]))
-    return ret
 
 def apply_template(markers, messages, binary):
     template_binary = f"""You are an expert in identifying romance scams. Your task is to analyze the user messages provided below.
@@ -104,6 +72,7 @@ def main():
 
     # directory
     out_path = Path(args.output_directory) / args.output_file
+    mkdir_p(args.output_directory)
     done = load_done_ids(out_path)
 
     rate_limiter = RateLimiter(args.rpm)

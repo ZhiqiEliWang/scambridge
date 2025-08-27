@@ -8,7 +8,7 @@ from pathlib import Path
 import random
 
 from interfaces import LLM_Interface
-from utils import RateLimiter, write_jsonl, load_done_ids, load_markers
+from utils import RateLimiter, write_jsonl, load_done_ids, load_markers, mkdir_p
 
 
 mediums = ["Tinder", "Bumble", "Facebook", "Instagram DM", "e-mail", "VRChat"]
@@ -155,7 +155,7 @@ def main():
     args.scam_config_file = Path(args.output_directory) / args.scam_config_file
     args.non_scam_config_file = Path(args.output_directory) / args.non_scam_config_file
 
-    Path(args.output_directory).mkdir(parents=True, exist_ok=True)
+    mkdir_p(args.output_directory)
 
 
     # Load scam attributes (markers) from the configuration file if it exists
