@@ -78,6 +78,9 @@ def main():
     rate_limiter = RateLimiter(args.rpm)
     llm_interface = LLM_Interface(args.llm, generation_schema="deterministic")
 
+    if args.verbose:
+        print("first 2 messages:\n", id_msg_zip[:2])
+
     for id, message in tqdm(id_msg_zip, desc="querying messages", total=len(id_msg_zip)):
         if id in done:
             continue
