@@ -13,7 +13,10 @@ from utils import RateLimiter, msg_id, write_jsonl, load_done_ids, load_markers
 
 
 
-def load_messages(file_path):
+def load_csv(file_path):
+    """
+    Reading a csv file. Mostly used for reading external datasets that comes as csv
+    """
     # read the messages column of the csv file
     def is_list_literal_string(s):
         return isinstance(s, str) and s.strip().startswith("[") and s.strip().endswith("]")
@@ -27,6 +30,15 @@ def load_messages(file_path):
         else:
             return messages
 
+def load_jsonl(file_path):
+    """
+    Reading a JSONL (JSON Lines) file. Each line in the file should be a valid JSON object.
+    """
+    with open(file_path, 'r') as f:
+        for line in f:
+            line_json = json.loads(line)
+            if "messages" in line_json:
+                yield (line_json["id"], line_json["messages"])
 
 def apply_template(markers, messages, binary):
     template_binary = f"""You are an expert in identifying romance scams. Your task is to analyze the user messages provided below.
@@ -75,9 +87,18 @@ def main():
     args = parser.parse_args()
 
     markers = load_markers(args.markers_file)
-    messages = load_messages(args.raw_data_directory)
+    # --- handling 2 types of dataset (csv as external dataset (no id), and jsonl as our dataset)
+    if "csv" in args.raw_data_directory:
+        messages = load_csv(args.raw_data_directory)
+        ids = [msg_id(m) for m in messages]
+        id_msg_zip = zip(ids, messages)
+    elif "jsonl" in args.raw_data_directory:
+        id_msg_zip = load_jsonl(args.raw_data_directory)
+    else:
+        raise ValueError("Unsupported raw data directory format (not csv nor jsonl)")
+
     if args.test:
-        messages = messages[:2]
+        id_msg_zip = list(id_msg_zip)[:2]
 
     # directory
     out_path = Path(args.output_directory) / args.output_file
@@ -86,13 +107,12 @@ def main():
     rate_limiter = RateLimiter(args.rpm)
     llm_interface = LLM_Interface(args.llm, generation_schema="deterministic")
 
-    for message in tqdm(messages, desc="querying messages"):
-        rid = msg_id(message)
-        if rid in done:
+    for id, message in tqdm(id_msg_zip, desc="querying messages", total=len(id_msg_zip)):
+        if id in done:
             continue
         query = apply_template(markers, message, args.binary)
         if args.verbose:
-            print(f"Query for message ID {rid}:\n{query}\n")
+            print(f"Query for message ID {id}:\n{query}\n")
 
         json_response = {}
         for i in range(5): # try up to 5 times
@@ -116,7 +136,7 @@ def main():
                         "last_raw_response": last_raw_response
                     }
         
-        write_jsonl(out_path, {"id": rid, "message": message, "annotation": json_response})
+        write_jsonl(out_path, {"id": id, "message": message, "annotation": json_response})
 
     # write the meta data of this run
     query_meta = llm_interface.get_metadata()
@@ -128,7 +148,7 @@ def main():
         "output_file": args.output_file,
         "test_mode": args.test,
         "rpm": args.rpm,
-        "total_messages": len(messages),
+        "total_messages": len(id_msg_zip),
         "query_meta": query_meta
     }
     write_jsonl(out_path, {"meta": meta_data})

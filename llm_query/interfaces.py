@@ -1,5 +1,4 @@
 from litellm import completion, get_supported_openai_params
-import litellm
 import os
 import datetime
 

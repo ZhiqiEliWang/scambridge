@@ -253,7 +253,7 @@ def main():
                         "error": "Failed to parse JSON after 5 attempts",
                         "last_raw_response": last_raw_response
                     }
-        write_jsonl(out_path, {"id": id, "markers": scenario, "response": json_response, "scam": False})
+        write_jsonl(out_path, {"id": id, "markers": scenario, "messages": json_response, "scam": False})
         id += 1
 
     # write the meta data of this run
