@@ -34,11 +34,13 @@ def load_jsonl(file_path):
     """
     Reading a JSONL (JSON Lines) file. Each line in the file should be a valid JSON object.
     """
+    ret = []
     with open(file_path, 'r') as f:
         for line in f:
             line_json = json.loads(line)
             if "messages" in line_json:
-                yield (line_json["id"], line_json["messages"])
+                ret.append((line_json["id"], line_json["messages"]))
+    return ret
 
 def apply_template(markers, messages, binary):
     template_binary = f"""You are an expert in identifying romance scams. Your task is to analyze the user messages provided below.
@@ -98,7 +100,7 @@ def main():
         raise ValueError("Unsupported raw data directory format (not csv nor jsonl)")
 
     if args.test:
-        id_msg_zip = list(id_msg_zip)[:2]
+        id_msg_zip = id_msg_zip[:2]
 
     # directory
     out_path = Path(args.output_directory) / args.output_file
