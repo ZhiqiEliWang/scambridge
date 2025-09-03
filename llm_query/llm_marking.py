@@ -1,4 +1,5 @@
 import argparse
+from html import parser
 import json
 from tqdm import tqdm
 import re
@@ -50,6 +51,7 @@ def main():
     parser.add_argument("--raw_data_directory", help="Path to the raw data directory")
     parser.add_argument("--output_directory", help="Path to the output directory")
     parser.add_argument("--output_file", help="Name of the output file")
+    parser.add_argument("--gt", action="store_true", help="Whether to read ground truth and store it in the output file")
     parser.add_argument("--test", action="store_true", help="Run in test mode")
     parser.add_argument("--verbose", action="store_true", help="Enable verbose output")
     parser.add_argument("--binary", action="store_true", help="Whether the markers are binary (0/1) or continuous values (0-1)")
@@ -61,14 +63,14 @@ def main():
     if "csv" in args.raw_data_directory:
         messages = load_csv(args.raw_data_directory)
         ids = [msg_id(m) for m in messages]
-        id_msg_zip = zip(ids, messages)
+        id_msg_gt_zip = zip(ids, messages, [None]*len(messages))
     elif "jsonl" in args.raw_data_directory:
-        id_msg_zip = load_jsonl(args.raw_data_directory)
+        id_msg_gt_zip = load_jsonl(args.raw_data_directory)
     else:
         raise ValueError("Unsupported raw data directory format (not csv nor jsonl)")
 
     if args.test:
-        id_msg_zip = id_msg_zip[:2]
+        id_msg_gt_zip = id_msg_gt_zip[:2]
 
     # directory
     out_path = Path(args.output_directory) / args.output_file
@@ -79,9 +81,9 @@ def main():
     llm_interface = LLM_Interface(args.llm, generation_schema="deterministic")
 
     if args.verbose:
-        print("first 2 messages:\n", id_msg_zip[:2])
+        print("first 2 messages:\n", id_msg_gt_zip[:2])
 
-    for id, message in tqdm(id_msg_zip, desc="querying messages", total=len(id_msg_zip)):
+    for id, message, gt in tqdm(id_msg_gt_zip, desc="querying messages", total=len(id_msg_gt_zip)):
         if id in done:
             continue
         query = apply_template(markers, message, args.binary)
@@ -109,7 +111,8 @@ def main():
                         "error": "Failed to parse JSON after 5 attempts",
                         "last_raw_response": last_raw_response
                     }
-        
+        if args.gt:
+            write_jsonl(out_path, {"id": id, "message": message, "scam": gt, "annotation": json_response})
         write_jsonl(out_path, {"id": id, "message": message, "annotation": json_response})
 
     # write the meta data of this run
@@ -122,7 +125,7 @@ def main():
         "output_file": args.output_file,
         "test_mode": args.test,
         "rpm": args.rpm,
-        "total_messages": len(id_msg_zip),
+        "total_messages": len(id_msg_gt_zip),
         "query_meta": query_meta
     }
     write_jsonl(out_path, {"meta": meta_data})

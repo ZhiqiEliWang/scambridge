@@ -2,6 +2,7 @@ import time
 from collections import deque
 from pathlib import Path
 import json, hashlib, csv, ast
+from typing import List, Tuple
 
 class RateLimiter:
     def __init__(self, max_requests_per_minute):
@@ -57,7 +58,7 @@ def load_markers(file_path):
 def mkdir_p(path):
     Path(path).mkdir(parents=True, exist_ok=True)
 
-def load_csv(file_path):
+def load_csv(file_path, load_gt=False):
     """
     Reading a csv file. Mostly used for reading external datasets that comes as csv
     """
@@ -69,12 +70,18 @@ def load_csv(file_path):
         reader = csv.DictReader(f)
         messages = [row['messages'] for row in reader]
 
+        if load_gt: # attempt to load ground truth from dataset
+            ground_truth = int([row['scam'] for row in reader])
+            return messages, ground_truth
+
         if is_list_literal_string(messages[0]): # parse messages from string to list
+            if load_gt:
+                return [ast.literal_eval(msg) for msg in messages]
             return [ast.literal_eval(msg) for msg in messages]
         else:
             return messages
 
-def load_jsonl(file_path):
+def load_jsonl(file_path, load_gt=False) -> List[Tuple]:
     """
     Reading a JSONL (JSON Lines) file. Each line in the file should be a valid JSON object.
     """
@@ -82,6 +89,11 @@ def load_jsonl(file_path):
     with open(file_path, 'r') as f:
         for line in f:
             line_json = json.loads(line)
-            if "messages" in line_json:
+            if load_gt and "scam" in line_json and "messages" in line_json:
+                ret.append((line_json["id"], line_json["messages"], int(line_json["scam"])))
+            elif "messages" in line_json:
                 ret.append((line_json["id"], line_json["messages"]))
     return ret
+
+def title_case_remove_underscores(s):
+    return s.replace('_', ' ').title()
