@@ -7,7 +7,7 @@ import sys
 def load_embedding_model(model_name):
     if "Qwen3-Embedding" in model_name:
         model = SentenceTransformer(
-            "Qwen/Qwen3-Embedding-0.6B",
+            model_name,
             model_kwargs={
                         "attn_implementation": "flash_attention_2", 
                         "device_map": "auto",
@@ -15,6 +15,8 @@ def load_embedding_model(model_name):
                           },
             tokenizer_kwargs={"padding_side": "left"},
         )
+    if "gemma" in model_name:
+        model = SentenceTransformer(model_name)
     else:
         raise ValueError(f"Unknown model name: {model_name}")
 
@@ -115,11 +117,12 @@ def demo():
         print("Usage: python sentence_similarity.py \"sentence 1\" \"sentence 2\"")
         sys.exit(1)
     
-    sentence1 = sys.argv[1]
-    sentence2 = sys.argv[2]
-    
-    similarity = calculate_similarity(sentence1, sentence2)
-    
+    model_name = sys.argv[1]
+    sentence1 = sys.argv[2]
+    sentence2 = sys.argv[3]
+
+    similarity = calculate_similarity(sentence1, sentence2, model_name=model_name)
+
     print(f"Cosine similarity: {similarity:.4f}")
 
 if __name__ == "__main__":
