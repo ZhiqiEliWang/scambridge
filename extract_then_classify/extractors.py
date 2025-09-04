@@ -1,6 +1,7 @@
 from sentence_transformers import SentenceTransformer
 from typing import List
 import torch
+import sys
 
 
 def load_embedding_model(model_name):
@@ -83,3 +84,43 @@ class EmbeddingExtractor(Extractor):
         # float-ify similarities
         similarities = [float(s) for s in similarities]
         return similarities
+    
+
+
+
+def demo():
+    def calculate_similarity(sentence1, sentence2, model_name="Qwen/Qwen3-Embedding-0.6B"):
+        """
+        Calculate cosine similarity between two sentences using the specified model
+        
+        Args:
+            sentence1: First input sentence
+            sentence2: Second input sentence
+            model_name: Name of the embedding model to use
+            
+        Returns:
+            Cosine similarity score between the two sentences
+        """
+        model = load_embedding_model(model_name)
+        
+        # Generate embeddings
+        embedding1 = model.encode(sentence1)
+        embedding2 = model.encode(sentence2)
+        
+        # Calculate cosine similarity
+        similarity = model.similarity(embedding1, embedding2)
+        
+        return float(similarity)
+    if len(sys.argv) != 3:
+        print("Usage: python sentence_similarity.py \"sentence 1\" \"sentence 2\"")
+        sys.exit(1)
+    
+    sentence1 = sys.argv[1]
+    sentence2 = sys.argv[2]
+    
+    similarity = calculate_similarity(sentence1, sentence2)
+    
+    print(f"Cosine similarity: {similarity:.4f}")
+
+if __name__ == "__main__":
+    demo()

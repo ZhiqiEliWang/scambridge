@@ -93,7 +93,7 @@ def main():
     parser = argparse.ArgumentParser(description="Extract Psyscam features")
     parser.add_argument("--psyscam_path", type=str, default="data/llm_data/synthetic_ds/psy_scam_hybrid.jsonl", help="Path to the psyscam file")
     parser.add_argument("--model_name", type=str, default="Qwen/Qwen3-Embedding-0.6B", help="Model name")
-    parser.add_argument("--chunk_size", type=int, default=32, help="Chunk size")
+    parser.add_argument("--chunk_size", type=int, default=64, help="Chunk size")
     parser.add_argument("--output_path", type=str, default="results/psyscam_toy_example", help="Output path for feature scores")
     parser.add_argument("--aggregation", type=str, default="max", help="Aggregation method")
 
