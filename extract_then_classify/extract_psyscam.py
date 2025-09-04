@@ -10,6 +10,8 @@ import pandas as pd
 from pathlib import Path
 from llm_query.utils import mkdir_p
 
+sns.set_context("paper")
+
 
 def read_psyscam(file_path):
     features = []
@@ -27,10 +29,12 @@ def read_psyscam(file_path):
             line_dict = json.loads(line)
             if "message" not in line_dict: # skip irrelevant lines
                 continue
+            if type(line_dict["message"]) is not str: 
+                raise ValueError(f"Message is not a string: \n{line_dict}")
             messages.append(line_dict["message"])
-            scams_idx.add(line_dict["id"])
+            if line_dict["scam"] == 1: 
+                scams_idx.add(line_dict["id"])
             feature_gt.append(line_dict["features"])
-
     return features, messages, scams_idx, feature_gt
 
 
@@ -40,12 +44,12 @@ def plot_distribution(feature_list:List[str], all_feature_score:List[List[float]
     ground_truth_df = []
 
     for i, sample_scores in enumerate(all_feature_score): # each message
-        if i not in scams_idx:
+        if i+1 not in scams_idx: # index start from 1
             continue # skip non-scam messages (as only the scam part of PsyScam has ground truth)
-        feature_label_df.append(feature_list[i])
         for j, s in enumerate(sample_scores): # each feature's score in a message
             feature_score_df.append(s)
-            ground_truth_df.append(feature_list[j] in feature_gt) # whether the j-th feature is in the ground truth
+            feature_label_df.append(feature_list[j])
+            ground_truth_df.append(feature_gt[i][feature_list[j]]) # whether the j-th feature is in the ground truth
 
     df = pd.DataFrame({
         "feature": feature_label_df,
@@ -54,11 +58,22 @@ def plot_distribution(feature_list:List[str], all_feature_score:List[List[float]
     })
 
     for feature in feature_list:
-        feature_data = df[df["feature"] == feature]
+        # plot histogram with sns
         plt.figure(figsize=(12, 6))
-        sns.boxplot(x="ground_truth", y="score", data=feature_data, hue="ground_truth")
+        feature_df = df[df["feature"] == feature]
+        sns.histplot(
+            data=feature_df, 
+            x="score", 
+            hue="ground_truth",
+            bins=30, 
+            kde=True,
+            palette={True: "green", False: "red"}, 
+            alpha=0.6,  # Add some transparency to see overlapping areas
+            multiple="layer"  # Layer the histograms instead of stacking them
+        )
         plt.title(f"Feature Score Distribution for {feature}")
-        plt.xticks(rotation=90)
+        plt.xlabel("Score")
+        plt.ylabel("Frequency")
         plt.tight_layout()
         plt.savefig(f"{save_dir}/{feature}_distribution.pdf", bbox_inches="tight")
         plt.close()
@@ -69,12 +84,11 @@ def main():
     parser.add_argument("--model_name", type=str, default="Qwen/Qwen3-Embedding-0.6B", help="Model name")
     parser.add_argument("--chunk_size", type=int, default=32, help="Chunk size")
     parser.add_argument("--output_path", type=str, default="results/psyscam_toy_example", help="Output path for feature scores")
-    parser.add_argument("--aggregation", type=str, default="max", help="Aggregation method")
+    parser.add_argument("--aggregation", type=str, default="mean", help="Aggregation method")
 
     args = parser.parse_args()
 
     feature_list, messages, scams_idx, feature_gt = read_psyscam(args.psyscam_path)
-
     mkdir_p(args.output_path)
 
     if not Path(args.output_path + f"/all_feature_scores_{args.aggregation}.pkl").exists():

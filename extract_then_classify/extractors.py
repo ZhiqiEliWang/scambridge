@@ -10,7 +10,7 @@ def load_embedding_model(model_name):
             model_kwargs={
                         "attn_implementation": "flash_attention_2", 
                         "device_map": "auto",
-                        "torch_dtype": torch.float16
+                        "dtype": torch.float16
                           },
             tokenizer_kwargs={"padding_side": "left"},
         )
