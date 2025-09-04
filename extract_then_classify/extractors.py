@@ -15,7 +15,7 @@ def load_embedding_model(model_name):
                           },
             tokenizer_kwargs={"padding_side": "left"},
         )
-    if "gemma" in model_name or "all-MiniLM" in model_name:
+    elif "gemma" in model_name or "all-MiniLM" in model_name:
         model = SentenceTransformer(model_name)
     else:
         raise ValueError(f"Unknown model name: {model_name}")
