@@ -113,8 +113,8 @@ def demo():
         similarity = model.similarity(embedding1, embedding2)
         
         return float(similarity)
-    if len(sys.argv) != 3:
-        print("Usage: python sentence_similarity.py \"sentence 1\" \"sentence 2\"")
+    if len(sys.argv) != 4:
+        print("Usage: python sentence_similarity.py \"model_name\" \"sentence 1\" \"sentence 2\"")
         sys.exit(1)
     
     model_name = sys.argv[1]
