@@ -1,6 +1,6 @@
 import argparse
 import json
-from extractors import EmbeddingExtractor
+from extract_then_classify.extractors import EmbeddingExtractor
 import pickle
 from tqdm import tqdm
 import matplotlib.pyplot as plt
@@ -8,6 +8,7 @@ import seaborn as sns
 from typing import List
 import pandas as pd
 from pathlib import Path
+from llm_query.utils import mkdir_p
 
 
 def extract_psyscam_features(text, features, model_name="Qwen/Qwen3-Embedding-0.6B", chunk_size=32, aggregation="max"):
@@ -68,17 +69,19 @@ def plot_distribution(feature_list:List[str], all_feature_score:List[List[float]
 
 def main():
     parser = argparse.ArgumentParser(description="Extract Psyscam features")
-    parser.add_argument("--psyscam_path", type=str, default="data/llm_data/synthetic_ds/psy_scam_hybrid.jsonl", required=True, help="Path to the psyscam file")
+    parser.add_argument("--psyscam_path", type=str, default="data/llm_data/synthetic_ds/psy_scam_hybrid.jsonl", help="Path to the psyscam file")
     parser.add_argument("--model_name", type=str, default="Qwen/Qwen3-Embedding-0.6B", help="Model name")
     parser.add_argument("--chunk_size", type=int, default=32, help="Chunk size")
-    parser.add_argument("--output_path", type=str, default="results", help="Output path for feature scores")
+    parser.add_argument("--output_path", type=str, default="results/psyscam_toy_example", help="Output path for feature scores")
     parser.add_argument("--aggregation", type=str, default="max", help="Aggregation method")
 
     args = parser.parse_args()
 
     feature_list, messages, scams_idx, feature_gt = read_psyscam(args.psyscam_path)
 
-    if not Path(args.output_path).exists():
+    mkdir_p(args.output_path)
+
+    if not Path(args.output_path + f"/all_feature_scores_{args.aggregation}.pkl").exists():
         all_feature_score = []
 
         for m in tqdm(messages, desc="Extracting features"):
@@ -86,11 +89,15 @@ def main():
 
             all_feature_score.append(feature_score)
 
-        with open(args.output_path + "/all_feature_scores.pkl", "wb") as f:
+        with open(args.output_path + f"/all_feature_scores_{args.aggregation}.pkl", "wb") as f:
             pickle.dump(all_feature_score, f)
 
     else:
-        with open(args.output_path + "/all_feature_scores.pkl", "rb") as f:
+        with open(args.output_path + f"/all_feature_scores_{args.aggregation}.pkl", "rb") as f:
             all_feature_score = pickle.load(f)
 
     plot_distribution(feature_list, all_feature_score, scams_idx, feature_gt, args.output_path)
+
+
+if __name__ == "__main__":
+    main()
