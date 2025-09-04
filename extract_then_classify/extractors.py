@@ -37,7 +37,12 @@ class EmbeddingExtractor(Extractor):
         super().__init__()
         self.model = load_embedding_model(model_name)
 
-    def extract_features(self, text, features:List[str], aggregation, chunk_size) -> List[float]:
+    def extract_features(self, text, 
+                         features_name:List[str], 
+                         aggregation, 
+                         chunk_size, 
+                         feature_description_mapping = None
+                         ) -> List[float]:
         """
         extract the features from text
 
@@ -46,10 +51,15 @@ class EmbeddingExtractor(Extractor):
             features: The list of features to extract
             aggregation: The aggregation method to use
             chunk_size: The chunk size to use for text splitting
+            feature_description_mapping: A mapping of feature names to their descriptions
 
         Returns:
             A list of extracted feature scores
         """
+        if feature_description_mapping is not None:
+            features = [feature_description_mapping[f] for f in features_name]
+        else: # if no mapping provided, just use the feature names
+            features = features_name
 
         # break the text into chunks if chunk_size > 0
         text_list = [text[i:i+chunk_size] for i in range(0, len(text), chunk_size)] if chunk_size > 0 else [text]

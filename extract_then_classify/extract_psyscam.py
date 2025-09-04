@@ -13,9 +13,16 @@ from llm_query.utils import mkdir_p
 sns.set_context("paper")
 
 feature_description_mapping = {
-
+    "Authority and Impersonation": "Authority and Impersonation | Tend to obey authorities and credible individuals | Person claimed to be calling for Finance America, claiming our home warranty was expired",
+    "Phantom Riches": "Phantom Riches | Visceral triggers of desire that override rationality | Your phone Number was randomly selected from the US database and you have won 18,087.71",
+    "Fear and Intimidation": "Fear and Intimidation | Fear of loss and penalties | You will be arrested!",
+    "Liking": "Liking | Preference for saying “yes” to people they like | I am always available to help, and it’s my pleasure to answer any questions you may have",
+    "Urgency and Scarcity": "Urgency and Scarcity | Sense of urgency and scarcity assign more value to items | We are currently in urgent need of 100 employees",
+    "Pretext and trust": "Pretext and trust | Tendency to trust credible individuals | This is an urgent message for [MY NAME]. I’m calling regarding a complaint scheduled to be filed out of [Our County Name]",
+    "Reciprocity": "Reciprocity | Tendency to feel obliged to repay favors from others | We will send you a check to purchase equipment such as new apple laptop and iphone 14 and software",
+    "Consistency": "Consistency | Tendency to behave consistently with past behaviors | Starts with small asks (fill a form) and escalate to big asks (invest money)",
+    "Social Proof": "Social Proof | Tendency to refer majority’s behavior to guide own actions | Your resume has been recommended by many online recruitment companies"
 }
-
 
 def read_psyscam(file_path):
     features = []
@@ -92,7 +99,7 @@ def main():
 
     args = parser.parse_args()
 
-    args.output_path = args.output_path + f"/chunk_size_{args.chunk_size}_agg_{args.aggregation}"
+    args.output_path = args.output_path + f"/chunk_size_{args.chunk_size}_agg_{args.aggregation}_description"
 
     feature_list, messages, scams_idx, feature_gt = read_psyscam(args.psyscam_path)
     mkdir_p(args.output_path)
@@ -102,7 +109,13 @@ def main():
         ebd_extractor = EmbeddingExtractor(args.model_name)
 
         for m in tqdm(messages, desc="Extracting features"):
-            feature_score = ebd_extractor.extract_features(m, feature_list, args.aggregation, args.chunk_size)
+            feature_score = ebd_extractor.extract_features(
+                m, 
+                feature_list, 
+                args.aggregation, 
+                args.chunk_size, 
+                feature_description_mapping=feature_description_mapping
+            )
 
             all_feature_score.append(feature_score)
 
