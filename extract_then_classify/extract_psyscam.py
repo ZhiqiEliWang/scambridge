@@ -24,6 +24,18 @@ feature_description_mapping = {
     "Social Proof": "Social Proof | Tendency to refer majority’s behavior to guide own actions | Your resume has been recommended by many online recruitment companies"
 }
 
+feature_example_mapping = {
+    "Authority and Impersonation": "Person claimed to be calling for Finance America, claiming our home warranty was expired",
+    "Phantom Riches": "Your phone Number was randomly selected from the US database and you have won 18,087.71",
+    "Fear and Intimidation": "You will be arrested!",
+    "Liking": "I am always available to help, and it’s my pleasure to answer any questions you may have",
+    "Urgency and Scarcity": "We are currently in urgent need of 100 employees",
+    "Pretext and Trust": "This is an urgent message for [MY NAME]. I’m calling regarding a complaint scheduled to be filed out of [Our County Name]",
+    "Reciprocity": "We will send you a check to purchase equipment such as new apple laptop and iphone 14 and software",
+    "Consistency": "Starts with small asks (fill a form) and escalate to big asks (invest money)",
+    "Social Proof": "Your resume has been recommended by many online recruitment companies"
+}
+
 def read_psyscam(file_path):
     features = []
     messages = []
@@ -99,7 +111,7 @@ def main():
 
     args = parser.parse_args()
 
-    args.output_path = args.output_path + f"/chunk_size_{args.chunk_size}_agg_{args.aggregation}_description"
+    args.output_path = args.output_path + f"/chunk_size_{args.chunk_size}_agg_{args.aggregation}_example"
 
     feature_list, messages, scams_idx, feature_gt = read_psyscam(args.psyscam_path)
     mkdir_p(args.output_path)
@@ -114,7 +126,7 @@ def main():
                 feature_list, 
                 args.aggregation, 
                 args.chunk_size, 
-                feature_description_mapping=feature_description_mapping
+                feature_description_mapping=feature_example_mapping
             )
 
             all_feature_score.append(feature_score)
