@@ -5,7 +5,7 @@ import sys
 
 
 def load_embedding_model(model_name):
-    if "Qwen3-Embedding" in model_name:
+    if "Qwen3" in model_name:
         model = SentenceTransformer(
             model_name,
             model_kwargs={
