@@ -1,3 +1,4 @@
+from email.mime import text
 from sentence_transformers import SentenceTransformer
 from typing import List
 import torch
@@ -43,7 +44,8 @@ class EmbeddingExtractor(Extractor):
     def extract_features(self, text, 
                          features_name:List[str], 
                          aggregation, 
-                         chunk_size, 
+                         chunk_size,
+                         overlap_size=12,
                          feature_description_mapping = None
                          ) -> List[float]:
         """
@@ -65,7 +67,11 @@ class EmbeddingExtractor(Extractor):
             features = features_name
 
         # break the text into chunks if chunk_size > 0
-        text_list = [text[i:i+chunk_size] for i in range(0, len(text), chunk_size)] if chunk_size > 0 else [text]
+        if chunk_size > 0:
+            step_size = max(1, chunk_size - overlap_size)  # Ensure step size is at least 1
+            text_list = [text[i:i+chunk_size] for i in range(0, len(text), step_size)]
+        else:
+            text_list = [text]
         text_ebd_list = self.model.encode(text_list)
 
         features_ebd_list = [
