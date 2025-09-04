@@ -11,10 +11,6 @@ from pathlib import Path
 from llm_query.utils import mkdir_p
 
 
-def extract_psyscam_features(text, features, model_name="Qwen/Qwen3-Embedding-0.6B", chunk_size=32, aggregation="max"):
-    extractor = EmbeddingExtractor(text, model_name, chunk_size)
-    return extractor.extract_features(features, aggregation)
-
 def read_psyscam(file_path):
     features = []
     messages = []
@@ -83,9 +79,10 @@ def main():
 
     if not Path(args.output_path + f"/all_feature_scores_{args.aggregation}.pkl").exists():
         all_feature_score = []
+        ebd_extractor = EmbeddingExtractor(args.model_name)
 
         for m in tqdm(messages, desc="Extracting features"):
-            feature_score = extract_psyscam_features(m, feature_list, args.model_name, args.chunk_size, args.aggregation)
+            feature_score = ebd_extractor.extract_features(m, feature_list, args.aggregation, args.chunk_size)
 
             all_feature_score.append(feature_score)
 

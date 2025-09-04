@@ -19,8 +19,8 @@ def load_embedding_model(model_name):
     return model
 
 class Extractor():
-    def __init__(self, text):
-        self.text = text
+    def __init__(self):
+        pass
     
     def extract_feature(self, feature):
         """
@@ -32,19 +32,28 @@ class EmbeddingExtractor(Extractor):
     """
     Extract feature by embedding
     """
-    def __init__(self, text, model_name, chunk_size):
-        super().__init__(text)
-        self.model = SentenceTransformer(model_name)
+    def __init__(self, model_name):
+        super().__init__()
+        self.model = load_embedding_model(model_name)
+
+    def extract_features(self, text, features:List[str], aggregation, chunk_size) -> List[float]:
+        """
+        extract the features from text
+
+        Args:
+            text: The input text to extract features from
+            features: The list of features to extract
+            aggregation: The aggregation method to use
+            chunk_size: The chunk size to use for text splitting
+
+        Returns:
+            A list of extracted feature scores
+        """
 
         # break the text into chunks if chunk_size > 0
         text_list = [text[i:i+chunk_size] for i in range(0, len(text), chunk_size)] if chunk_size > 0 else [text]
-        self.text_ebd_list = self.model.encode(text_list)
+        text_ebd_list = self.model.encode(text_list)
 
-
-    def extract_features(self, features:List[str], aggregation) -> List[float]:
-        """
-        extract the features from text
-        """
         features_ebd_list = [
             self.model.encode(feature) for feature in features
         ]
@@ -52,7 +61,7 @@ class EmbeddingExtractor(Extractor):
         similarities = []
 
         for f_ebd in features_ebd_list:
-            sim = [self.model.similarity(f_ebd, t_ebd) for t_ebd in self.text_ebd_list]
+            sim = [self.model.similarity(f_ebd, t_ebd) for t_ebd in text_ebd_list]
             if aggregation == "max":
                 similarities.append(max(sim))
             elif aggregation == "mean":
