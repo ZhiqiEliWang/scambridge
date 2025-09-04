@@ -1,6 +1,6 @@
 from sentence_transformers import SentenceTransformer
 from typing import List
-from torch import Tensor
+import torch
 
 
 def load_embedding_model(model_name):
@@ -9,7 +9,8 @@ def load_embedding_model(model_name):
             "Qwen/Qwen3-Embedding-0.6B",
             model_kwargs={
                         "attn_implementation": "flash_attention_2", 
-                        "device_map": "auto"
+                        "device_map": "auto",
+                        "torch_dtype": torch.float16
                           },
             tokenizer_kwargs={"padding_side": "left"},
         )
@@ -21,7 +22,7 @@ def load_embedding_model(model_name):
 class Extractor():
     def __init__(self):
         pass
-    
+
     def extract_feature(self, feature):
         """
         extract the feature from text
