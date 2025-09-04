@@ -12,6 +12,10 @@ from llm_query.utils import mkdir_p
 
 sns.set_context("paper")
 
+feature_description_mapping = {
+
+}
+
 
 def read_psyscam(file_path):
     features = []
@@ -82,16 +86,18 @@ def main():
     parser = argparse.ArgumentParser(description="Extract Psyscam features")
     parser.add_argument("--psyscam_path", type=str, default="data/llm_data/synthetic_ds/psy_scam_hybrid.jsonl", help="Path to the psyscam file")
     parser.add_argument("--model_name", type=str, default="Qwen/Qwen3-Embedding-0.6B", help="Model name")
-    parser.add_argument("--chunk_size", type=int, default=32, help="Chunk size")
+    parser.add_argument("--chunk_size", type=int, default=0, help="Chunk size")
     parser.add_argument("--output_path", type=str, default="results/psyscam_toy_example", help="Output path for feature scores")
-    parser.add_argument("--aggregation", type=str, default="mean", help="Aggregation method")
+    parser.add_argument("--aggregation", type=str, default="max", help="Aggregation method")
 
     args = parser.parse_args()
+
+    args.output_path = args.output_path + f"/chunk_size_{args.chunk_size}_agg_{args.aggregation}"
 
     feature_list, messages, scams_idx, feature_gt = read_psyscam(args.psyscam_path)
     mkdir_p(args.output_path)
 
-    if not Path(args.output_path + f"/all_feature_scores_{args.aggregation}.pkl").exists():
+    if not Path(args.output_path + f"/all_feature_scores.pkl").exists():
         all_feature_score = []
         ebd_extractor = EmbeddingExtractor(args.model_name)
 
@@ -100,11 +106,11 @@ def main():
 
             all_feature_score.append(feature_score)
 
-        with open(args.output_path + f"/all_feature_scores_{args.aggregation}.pkl", "wb") as f:
+        with open(args.output_path + f"/all_feature_scores.pkl", "wb") as f:
             pickle.dump(all_feature_score, f)
 
     else:
-        with open(args.output_path + f"/all_feature_scores_{args.aggregation}.pkl", "rb") as f:
+        with open(args.output_path + f"/all_feature_scores.pkl", "rb") as f:
             all_feature_score = pickle.load(f)
 
     plot_distribution(feature_list, all_feature_score, scams_idx, feature_gt, args.output_path)
