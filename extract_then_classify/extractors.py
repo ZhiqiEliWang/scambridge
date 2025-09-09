@@ -3,6 +3,8 @@ from sentence_transformers import SentenceTransformer
 from typing import List
 import torch
 import sys
+import nltk
+import re
 
 
 def load_embedding_model(model_name):
@@ -36,6 +38,17 @@ def load_classifier_model(model_name):
         raise ValueError(f"Unknown model name: {model_name}")
     return clf
 
+
+def partition_into_sentences(text):
+    """
+    Partition a text string into a list of sentences using NLTK.
+    """
+    sentences = nltk.sent_tokenize(text)
+    new_sentences = []
+    for s in sentences:
+        # partition by escape characters
+        new_sentences += re.split(r'[\n\r]+', s)
+    return new_sentences
 
 
 class Extractor():
@@ -123,6 +136,7 @@ class ZeroShotClassifier(Extractor):
                          chunk_size=0,
                          overlap_size=12,
                          feature_description_mapping=None,
+                         sentence_partition=False,
                          verbose=False,
                          ) -> List[float]:
         """
@@ -139,6 +153,9 @@ class ZeroShotClassifier(Extractor):
             A list of scores for each candidate label
         """
 
+        if sentence_partition is not False and chunk_size != 0:
+            raise ValueError("Cannot use both sentence_partition and chunk_size at the same time.")
+
         if feature_description_mapping is not None:
             features = [feature_description_mapping[f] for f in features_name]
         else: # if no mapping provided, just use the feature names
@@ -147,6 +164,8 @@ class ZeroShotClassifier(Extractor):
         if chunk_size > 0:
             step_size = max(1, chunk_size - overlap_size)  # Ensure step size is at least 1
             text_list = [text[i:i+chunk_size] for i in range(0, len(text), step_size)]
+        elif sentence_partition:
+            text_list = partition_into_sentences(text)
         else:
             text_list = [text]
 

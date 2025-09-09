@@ -9,6 +9,8 @@ from typing import List
 import pandas as pd
 from pathlib import Path
 from llm_query.utils import mkdir_p
+from sklearn.metrics import roc_auc_score, precision_recall_curve, average_precision_score, f1_score, precision_score, recall_score, matthews_corrcoef
+import numpy as np
 
 sns.set_context("paper")
 
@@ -101,13 +103,44 @@ def plot_distribution(feature_list:List[str], all_feature_score:List[List[float]
         plt.savefig(f"{save_dir}/{feature}_distribution.pdf", bbox_inches="tight")
         plt.close()
 
+    # calculate ROC AUC, and accuracy for each feature
+    roc_auc_list = []
+    accuracy_list = []
+    for feature in feature_list:
+        feature_df = df[df["feature"] == feature]
+        y_true = feature_df["ground_truth"]
+        y_scores = feature_df["score"]
+        
+        # Calculate ROC AUC
+        roc_auc = roc_auc_score(y_true, y_scores)
+        roc_auc_list.append((feature, roc_auc))
+        
+        precisions, recalls, thresholds = precision_recall_curve(y_true, y_scores)
+        f1_scores = [2 * p * r / (p + r) if (p + r) > 0 else 0 for p, r in zip(precisions[:-1], recalls[:-1])]
+        best_threshold_idx = np.argmax(f1_scores)
+        best_threshold = thresholds[best_threshold_idx]
+        
+        # Calculate metrics at best threshold
+        y_pred = (y_scores >= best_threshold).astype(int)
+        precision = precision_score(y_true, y_pred)
+        recall = recall_score(y_true, y_pred)
+        f1 = f1_score(y_true, y_pred)
+        mcc = matthews_corrcoef(y_true, y_pred)
+        
+        # Calculate AUPRC
+        auprc = average_precision_score(y_true, y_scores)
+        
+        print(f"Feature: {feature}")
+        print(f"  ROC AUC: {roc_auc:.4f}, AUPRC: {auprc:.4f}")
+        print(f"  At threshold {best_threshold:.4f}: Precision: {precision:.4f}, Recall: {recall:.4f}, F1: {f1:.4f}, MCC: {mcc:.4f}")
 
 def main():
     parser = argparse.ArgumentParser(description="Extract Psyscam features")
     parser.add_argument("--psyscam_path", type=str, default="data/llm_data/synthetic_ds/psy_scam_hybrid.jsonl", help="Path to the psyscam file")
     parser.add_argument("--extractor", type=str, default="classifier", help="Extractor type: embedding or classifier")
-    parser.add_argument("--model_name", type=str, default="facebook/bart-large-mnli", help="Model name")
+    parser.add_argument("--model_name", type=str, default="tasksource/deberta-small-long-nli", help="Model name")
     parser.add_argument("--chunk_size", type=int, default=-1, help="Chunk size")
+    parser.add_argument("--sentence_partition", action="store_true", help="Use sentence partitioning")
     parser.add_argument("--output_path", type=str, default="results/psyscam_toy_example", help="Output path for feature scores")
     parser.add_argument("--aggregation", type=str, default="max", help="Aggregation method")
     parser.add_argument("--feature_description_mapping", action="store_true", help="Use feature description mapping")
@@ -119,9 +152,14 @@ def main():
     if args.chunk_size > 0:
         args.output_path += f"_chunk_size_{args.chunk_size}_agg_{args.aggregation}"
     else:
-        args.output_path += f"_full_text_"
+        args.output_path += f"_full_text"
     if args.feature_description_mapping:
         args.output_path += "_with_description"
+
+    if args.model_name == "facebook/bart-large-mnli":
+        args.output_path += "_bart"
+    elif "tasksource/deberta-small-long-nli" in args.model_name:
+        args.output_path += "_deberta"
 
 
     feature_list, messages, scams_idx, feature_gt = read_psyscam(args.psyscam_path)
