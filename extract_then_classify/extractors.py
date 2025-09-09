@@ -23,6 +23,21 @@ def load_embedding_model(model_name):
 
     return model
 
+
+def load_classifier_model(model_name):
+    if "facebook/bart-large-mnli" in model_name or "tasksource/deberta-small-long-nli" in model_name:
+        from transformers import pipeline
+        clf = pipeline(
+            "zero-shot-classification",
+            model=model_name,
+            hypothesis_template="This message uses {}."
+        )
+    else:
+        raise ValueError(f"Unknown model name: {model_name}")
+    return clf
+
+
+
 class Extractor():
     def __init__(self):
         pass
@@ -94,6 +109,57 @@ class EmbeddingExtractor(Extractor):
         return similarities
     
 
+class ZeroShotClassifier(Extractor):
+    """
+    Load a zero-shot classification model and use it to classify text
+    """
+    def __init__(self, model_name):
+        super().__init__()
+        self.model = load_classifier_model(model_name)
+
+    def extract_features(self, text, 
+                         candidate_labels:List[str], 
+                         aggregation=None, 
+                         chunk_size=0,
+                         overlap_size=12,
+                         ) -> List[float]:
+        """
+        extract the features from text
+
+        Args:
+            text: The input text to extract features from
+            candidate_labels: The list of candidate labels to classify
+            aggregation: Not used in this extractor
+            chunk_size: The chunk size to use for text splitting (not used in this extractor)
+            feature_description_mapping: A mapping of feature names to their descriptions (not used in this extractor)
+
+        Returns:
+            A list of scores for each candidate label
+        """
+
+        if chunk_size > 0:
+            step_size = max(1, chunk_size - overlap_size)  # Ensure step size is at least 1
+            text_list = [text[i:i+chunk_size] for i in range(0, len(text), step_size)]
+        else:
+            text_list = [text]
+
+        scores = {label: [] for label in candidate_labels}
+        for t in text_list:
+            score = self.model(t, candidate_labels, multi_label=True)
+            for lbl, sc in zip(score['labels'], score['scores']):
+                scores[lbl].append(sc)
+
+        ret = []
+        for lbl in candidate_labels:
+            if scores[lbl]:
+                if aggregation == "max":
+                    ret.append(float(max(scores[lbl])))
+                elif aggregation == "mean":
+                    ret.append(float(sum(scores[lbl]) / len(scores[lbl])))
+                else:
+                    raise ValueError(f"Unknown aggregation method: {aggregation}")
+
+        return ret
 
 
 def demo():

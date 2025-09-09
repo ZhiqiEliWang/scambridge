@@ -1,6 +1,6 @@
 import argparse
 import json
-from extract_then_classify.extractors import EmbeddingExtractor
+from extract_then_classify.extractors import EmbeddingExtractor, ZeroShotClassifier
 import pickle
 from tqdm import tqdm
 import matplotlib.pyplot as plt
@@ -104,8 +104,9 @@ def plot_distribution(feature_list:List[str], all_feature_score:List[List[float]
 def main():
     parser = argparse.ArgumentParser(description="Extract Psyscam features")
     parser.add_argument("--psyscam_path", type=str, default="data/llm_data/synthetic_ds/psy_scam_hybrid.jsonl", help="Path to the psyscam file")
-    parser.add_argument("--model_name", type=str, default="Qwen/Qwen3-Embedding-0.6B", help="Model name")
-    parser.add_argument("--chunk_size", type=int, default=16, help="Chunk size")
+    parser.add_argument("--extractor", type=str, default="classifier", help="Extractor type: embedding or classifier")
+    parser.add_argument("--model_name", type=str, default="facebook/bart-large-mnli", help="Model name")
+    parser.add_argument("--chunk_size", type=int, default=-1, help="Chunk size")
     parser.add_argument("--output_path", type=str, default="results/psyscam_toy_example", help="Output path for feature scores")
     parser.add_argument("--aggregation", type=str, default="max", help="Aggregation method")
 
@@ -118,15 +119,20 @@ def main():
 
     if not Path(args.output_path + f"/all_feature_scores.pkl").exists():
         all_feature_score = []
-        ebd_extractor = EmbeddingExtractor(args.model_name)
+        if args.extractor == "embedding":
+            feature_extractor = EmbeddingExtractor(args.model_name)
+        elif args.extractor == "classifier":
+            feature_extractor = ZeroShotClassifier(args.model_name)
+        else:
+            raise ValueError(f"Unknown extractor type: {args.extractor}")
 
         for m in tqdm(messages, desc="Extracting features"):
-            feature_score = ebd_extractor.extract_features(
+            feature_score = feature_extractor.extract_features(
                 m, 
                 feature_list, 
                 args.aggregation, 
                 args.chunk_size, 
-                feature_description_mapping=feature_example_mapping
+                # feature_description_mapping=feature_example_mapping
             )
 
             all_feature_score.append(feature_score)
