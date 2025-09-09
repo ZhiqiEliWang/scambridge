@@ -112,7 +112,8 @@ def main():
 
     args = parser.parse_args()
 
-    args.output_path = args.output_path + f"/chunk_size_{args.chunk_size}_agg_{args.aggregation}_example"
+    args.output_path = args.output_path + f"/extractor_{args.extractor}_chunk_size_{args.chunk_size}_agg_{args.aggregation}_example"
+
 
     feature_list, messages, scams_idx, feature_gt = read_psyscam(args.psyscam_path)
     mkdir_p(args.output_path)
