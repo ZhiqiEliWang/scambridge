@@ -101,6 +101,7 @@ def plot_distribution(feature_list:List[str], all_feature_score:List[List[float]
         plt.savefig(f"{save_dir}/{feature}_distribution.pdf", bbox_inches="tight")
         plt.close()
 
+
 def main():
     parser = argparse.ArgumentParser(description="Extract Psyscam features")
     parser.add_argument("--psyscam_path", type=str, default="data/llm_data/synthetic_ds/psy_scam_hybrid.jsonl", help="Path to the psyscam file")
@@ -109,10 +110,18 @@ def main():
     parser.add_argument("--chunk_size", type=int, default=-1, help="Chunk size")
     parser.add_argument("--output_path", type=str, default="results/psyscam_toy_example", help="Output path for feature scores")
     parser.add_argument("--aggregation", type=str, default="max", help="Aggregation method")
+    parser.add_argument("--feature_description_mapping", action="store_true", help="Use feature description mapping")
+    parser.add_argument("--verbose", action="store_true", help="Enable verbose output")
 
     args = parser.parse_args()
 
-    args.output_path = args.output_path + f"/extractor_{args.extractor}_chunk_size_{args.chunk_size}_agg_{args.aggregation}_example"
+    args.output_path = args.output_path + f"/extractor_{args.extractor}"
+    if args.chunk_size > 0:
+        args.output_path += f"_chunk_size_{args.chunk_size}_agg_{args.aggregation}"
+    else:
+        args.output_path += f"_full_text_"
+    if args.feature_description_mapping:
+        args.output_path += "_with_description"
 
 
     feature_list, messages, scams_idx, feature_gt = read_psyscam(args.psyscam_path)
@@ -133,7 +142,8 @@ def main():
                 feature_list, 
                 args.aggregation, 
                 args.chunk_size, 
-                # feature_description_mapping=feature_example_mapping
+                verbose=args.verbose,
+                feature_description_mapping=feature_description_mapping if args.feature_description_mapping else None
             )
 
             all_feature_score.append(feature_score)
@@ -146,6 +156,7 @@ def main():
             all_feature_score = pickle.load(f)
 
     plot_distribution(feature_list, all_feature_score, scams_idx, feature_gt, args.output_path)
+
 
 
 if __name__ == "__main__":

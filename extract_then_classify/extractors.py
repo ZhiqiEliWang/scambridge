@@ -118,17 +118,19 @@ class ZeroShotClassifier(Extractor):
         self.model = load_classifier_model(model_name)
 
     def extract_features(self, text, 
-                         candidate_labels:List[str], 
+                         features_name:List[str], 
                          aggregation=None, 
                          chunk_size=0,
                          overlap_size=12,
+                         feature_description_mapping=None,
+                         verbose=False,
                          ) -> List[float]:
         """
         extract the features from text
 
         Args:
             text: The input text to extract features from
-            candidate_labels: The list of candidate labels to classify
+            features_name: The list of candidate labels to classify
             aggregation: Not used in this extractor
             chunk_size: The chunk size to use for text splitting (not used in this extractor)
             feature_description_mapping: A mapping of feature names to their descriptions (not used in this extractor)
@@ -137,20 +139,29 @@ class ZeroShotClassifier(Extractor):
             A list of scores for each candidate label
         """
 
+        if feature_description_mapping is not None:
+            features = [feature_description_mapping[f] for f in features_name]
+        else: # if no mapping provided, just use the feature names
+            features = features_name
+
         if chunk_size > 0:
             step_size = max(1, chunk_size - overlap_size)  # Ensure step size is at least 1
             text_list = [text[i:i+chunk_size] for i in range(0, len(text), step_size)]
         else:
             text_list = [text]
 
-        scores = {label: [] for label in candidate_labels}
+        scores = {label: [] for label in features}
         for t in text_list:
-            score = self.model(t, candidate_labels, multi_label=True)
+            score = self.model(t, candidate_labels=features, multi_label=True)
+            if verbose:
+                print(f"Text chunk: {t}")
+                for lbl, sc in zip(score['labels'], score['scores']):
+                    print(f"  {lbl}: {sc:.4f}")
             for lbl, sc in zip(score['labels'], score['scores']):
                 scores[lbl].append(sc)
 
         ret = []
-        for lbl in candidate_labels:
+        for lbl in features:
             if scores[lbl]:
                 if aggregation == "max":
                     ret.append(float(max(scores[lbl])))
