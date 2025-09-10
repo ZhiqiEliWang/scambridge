@@ -32,7 +32,6 @@ def load_classifier_model(model_name):
         clf = pipeline(
             "zero-shot-classification",
             model=model_name,
-            hypothesis_template="This message uses {}."
         )
     else:
         raise ValueError(f"Unknown model name: {model_name}")

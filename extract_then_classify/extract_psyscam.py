@@ -115,10 +115,27 @@ def plot_distribution(feature_list:List[str], all_feature_score:List[List[float]
         roc_auc = roc_auc_score(y_true, y_scores)
         roc_auc_list.append((feature, roc_auc))
         
-        precisions, recalls, thresholds = precision_recall_curve(y_true, y_scores)
-        f1_scores = [2 * p * r / (p + r) if (p + r) > 0 else 0 for p, r in zip(precisions[:-1], recalls[:-1])]
-        best_threshold_idx = np.argmax(f1_scores)
+        # Find threshold that maximizes MCC
+        # Create array of possible thresholds to test
+        unique_scores = np.sort(np.unique(y_scores))
+        # Add midpoints between scores as potential thresholds
+        thresholds = np.concatenate([
+            [unique_scores[0] - 0.1],  # Add threshold below minimum
+            (unique_scores[:-1] + unique_scores[1:]) / 2,  # Midpoints
+            [unique_scores[-1] + 0.1]  # Add threshold above maximum
+        ])
+        
+        # Calculate MCC for each threshold
+        mcc_scores = []
+        for threshold in thresholds:
+            y_pred = (y_scores >= threshold).astype(int)
+            mcc = matthews_corrcoef(y_true, y_pred)
+            mcc_scores.append(mcc)
+        
+        # Find threshold with highest MCC
+        best_threshold_idx = np.argmax(mcc_scores)
         best_threshold = thresholds[best_threshold_idx]
+        max_mcc = mcc_scores[best_threshold_idx]
         
         # Calculate metrics at best threshold
         y_pred = (y_scores >= best_threshold).astype(int)
@@ -132,8 +149,7 @@ def plot_distribution(feature_list:List[str], all_feature_score:List[List[float]
         
         print(f"Feature: {feature}")
         print(f"  ROC AUC: {roc_auc:.4f}, AUPRC: {auprc:.4f}")
-        print(f"  At threshold {best_threshold:.4f}: Precision: {precision:.4f}, Recall: {recall:.4f}, F1: {f1:.4f}, MCC: {mcc:.4f}")
-
+        print(f"  At threshold {best_threshold:.4f} (max MCC: {max_mcc:.4f}): Precision: {precision:.4f}, Recall: {recall:.4f}, F1: {f1:.4f}, MCC: {mcc:.4f}")
 def main():
     parser = argparse.ArgumentParser(description="Extract Psyscam features")
     parser.add_argument("--psyscam_path", type=str, default="data/llm_data/synthetic_ds/psy_scam_hybrid.jsonl", help="Path to the psyscam file")
