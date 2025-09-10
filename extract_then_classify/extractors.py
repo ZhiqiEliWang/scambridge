@@ -27,7 +27,12 @@ def load_embedding_model(model_name):
 
 
 def load_classifier_model(model_name):
-    if "facebook/bart-large-mnli" in model_name or "tasksource/deberta-small-long-nli" in model_name:
+    if any(x in model_name for x in [
+        "facebook/bart-large-mnli", 
+        "tasksource/deberta-small-long-nli", 
+        "deberta_nli_ft", 
+        "bart_nli_ft"
+    ]):
         from transformers import pipeline
         clf = pipeline(
             "zero-shot-classification",

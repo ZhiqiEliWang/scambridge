@@ -92,7 +92,7 @@ def main():
                         help="Path to the dataset")
     parser.add_argument("--seed", type=int, default=42, 
                         help="Random seed for reproducibility")
-    parser.add_argument("--output_path", type=str, default="models/bart_mnli_ft", 
+    parser.add_argument("--output_path", type=str, default="models/deberta_nli_ft", 
                         help="Path to save the fine-tuned model")
     
     # Training hyperparameters
