@@ -105,7 +105,7 @@ def main():
                         help="Path to save the fine-tuned model")
     
     # Training hyperparameters
-    parser.add_argument("--learning_rate", type=float, default=2e-5, 
+    parser.add_argument("--learning_rate", type=float, default=1e-4, 
                         help="Learning rate for training")
     parser.add_argument("--per_device_train_batch_size", type=int, default=256, 
                         help="Batch size per device during training")
