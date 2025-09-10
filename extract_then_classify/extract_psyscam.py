@@ -176,6 +176,12 @@ def main():
         args.output_path += "_bart"
     elif "tasksource/deberta-small-long-nli" in args.model_name:
         args.output_path += "_deberta"
+    elif "deberta_nli_ft" in args.model_name:
+        args.output_path += "_deberta_ft"
+    elif "bart_nli_ft" in args.model_name:
+        args.output_path += "_bart_ft"
+    else:
+        raise ValueError(f"Unknown model name: {args.model_name}")
 
 
     feature_list, messages, scams_idx, feature_gt = read_psyscam(args.psyscam_path)
