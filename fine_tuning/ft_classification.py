@@ -107,11 +107,11 @@ def main():
     # Training hyperparameters
     parser.add_argument("--learning_rate", type=float, default=2e-5, 
                         help="Learning rate for training")
-    parser.add_argument("--per_device_train_batch_size", type=int, default=12, 
+    parser.add_argument("--per_device_train_batch_size", type=int, default=256, 
                         help="Batch size per device during training")
-    parser.add_argument("--per_device_eval_batch_size", type=int, default=16, 
+    parser.add_argument("--per_device_eval_batch_size", type=int, default=256, 
                         help="Batch size per device during evaluation")
-    parser.add_argument("--gradient_accumulation_steps", type=int, default=16, 
+    parser.add_argument("--gradient_accumulation_steps", type=int, default=2, 
                         help="Number of steps to accumulate gradients before updating")
     parser.add_argument("--warmup_ratio", type=float, default=0.06, 
                         help="Warmup ratio for learning rate scheduler")
@@ -123,7 +123,7 @@ def main():
                         help="Maximum sequence length")
     parser.add_argument("--train_ratio", type=float, default=0.9, 
                         help="Ratio of data to use for training")
-    parser.add_argument("--num_train_epochs", type=int, default=2, 
+    parser.add_argument("--num_train_epochs", type=int, default=3, 
                         help="Number of training epochs (overrides max_steps if set)")
     # New W&B arguments
     parser.add_argument("--use_wandb", action="store_true", help="Enable Weights & Biases logging")
