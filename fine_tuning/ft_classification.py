@@ -125,7 +125,7 @@ def main():
                         help="Maximum sequence length")
     parser.add_argument("--train_ratio", type=float, default=0.9, 
                         help="Ratio of data to use for training")
-    parser.add_argument("--num_train_epochs", type=int, default=3, 
+    parser.add_argument("--num_train_epochs", type=int, default=5, 
                         help="Number of training epochs (overrides max_steps if set)")
     # New W&B arguments
     parser.add_argument("--use_wandb", action="store_true", help="Enable Weights & Biases logging")
@@ -209,7 +209,7 @@ def main():
         greater_is_better=True,
         seed=args.seed,
         fp16=torch.cuda.is_available(),
-        dataloader_num_workers=4,
+        dataloader_num_workers=1,
         remove_unused_columns=False,
         report_to=["wandb"] if args.use_wandb else "none",
         run_name=args.wandb_run_name if args.use_wandb else None
