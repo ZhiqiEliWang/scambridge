@@ -99,6 +99,7 @@ def plot_distribution(feature_list:List[str], all_feature_score:List[List[float]
         plt.title(f"Feature Score Distribution for {feature}")
         plt.xlabel("Score")
         plt.ylabel("Frequency")
+        plt.xlim(0, 1)  # Ensure x-axis is always from 0 to 1
         plt.tight_layout()
         plt.savefig(f"{save_dir}/{feature}_distribution.pdf", bbox_inches="tight")
         plt.close()

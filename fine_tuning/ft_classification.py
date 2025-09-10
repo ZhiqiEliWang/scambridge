@@ -105,7 +105,7 @@ def main():
                         help="Path to save the fine-tuned model")
     
     # Training hyperparameters
-    parser.add_argument("--learning_rate", type=float, default=2e-5, 
+    parser.add_argument("--learning_rate", type=float, default=1e-4, 
                         help="Learning rate for training")
     parser.add_argument("--per_device_train_batch_size", type=int, default=12, 
                         help="Batch size per device during training")
@@ -113,8 +113,6 @@ def main():
                         help="Batch size per device during evaluation")
     parser.add_argument("--gradient_accumulation_steps", type=int, default=16, 
                         help="Number of steps to accumulate gradients before updating")
-    parser.add_argument("--eval_steps", type=int, default=5000, 
-                        help="Number of steps between evaluations")
     parser.add_argument("--warmup_ratio", type=float, default=0.06, 
                         help="Warmup ratio for learning rate scheduler")
     parser.add_argument("--logging_steps", type=int, default=10, 
@@ -199,10 +197,8 @@ def main():
         learning_rate=args.learning_rate,
         logging_dir=f"{args.output_path}/logs",
         logging_steps=args.logging_steps,
-        eval_strategy="steps",
-        eval_steps=args.eval_steps,
+        eval_strategy="epoch",
         save_strategy="no",
-        # save_steps=args.save_steps,
         save_total_limit=3,
         metric_for_best_model="accuracy",
         greater_is_better=True,
