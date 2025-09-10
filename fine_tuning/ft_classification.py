@@ -16,12 +16,15 @@ import os
 from llm_query.utils import mkdir_p
 
 
+
 def load_parse_data(dataset_path):
     """Load dataset and convert to NLI format."""
     df = pd.read_json(dataset_path)
     premises = []
     hypotheses = []
     labels = []
+
+    pt_list = df['pt'].unique().tolist()
     
     for _, row in df.iterrows():
         example = row['example']
@@ -30,6 +33,12 @@ def load_parse_data(dataset_path):
         premises.append(example)
         hypotheses.append(f"This message uses {row['pt']}.")
         labels.append(0)  # 0 for entailment (using integer labels)
+
+        # add negative for this example with a randomly chosen different pt
+        negative_pt = np.random.choice([pt for pt in pt_list if pt != row['pt']])
+        hypotheses.append(f"This message uses {negative_pt}.")
+        premises.append(example)
+        labels.append(2)  # 2 for contradiction (using integer labels)
     
     return pd.DataFrame({
         'premise': premises, 
