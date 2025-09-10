@@ -204,7 +204,6 @@ def main():
         save_strategy="no",
         # save_steps=args.save_steps,
         save_total_limit=3,
-        load_best_model_at_end=True,
         metric_for_best_model="accuracy",
         greater_is_better=True,
         seed=args.seed,
