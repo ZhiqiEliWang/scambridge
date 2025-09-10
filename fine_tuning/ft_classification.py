@@ -67,6 +67,14 @@ def main():
         warmup_ratio = args.warmup_ratio
         logging_steps = args.logging_steps
         cls_emb_drop_probability = args.cls_emb_drop_probability
+        batch_truncation = False 
+        """
+        Note: setting batch_truncation to True (default) will cause the following error:
+          File "/.../site-packages/tasknet/models.py", line 251, in batch_unpad
+            if len(kwargs['labels'].shape)>1 \
+                ~~~~~~^^^^^^^^^^
+        KeyError: 'labels'
+        """
 
     tz = AutoTokenizer.from_pretrained(args.model_name)
     model, trainer = tn.Model_Trainer([rte], training_args)
