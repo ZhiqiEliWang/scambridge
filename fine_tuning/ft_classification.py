@@ -105,7 +105,7 @@ def main():
                         help="Path to save the fine-tuned model")
     
     # Training hyperparameters
-    parser.add_argument("--learning_rate", type=float, default=1e-4, 
+    parser.add_argument("--learning_rate", type=float, default=2e-5, 
                         help="Learning rate for training")
     parser.add_argument("--per_device_train_batch_size", type=int, default=12, 
                         help="Batch size per device during training")
@@ -123,7 +123,7 @@ def main():
                         help="Maximum sequence length")
     parser.add_argument("--train_ratio", type=float, default=0.9, 
                         help="Ratio of data to use for training")
-    parser.add_argument("--num_train_epochs", type=int, default=5, 
+    parser.add_argument("--num_train_epochs", type=int, default=2, 
                         help="Number of training epochs (overrides max_steps if set)")
     # New W&B arguments
     parser.add_argument("--use_wandb", action="store_true", help="Enable Weights & Biases logging")
