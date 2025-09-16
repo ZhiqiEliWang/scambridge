@@ -210,6 +210,8 @@ def main():
         args.output_path += f"_full_text"
     if args.feature_description_mapping:
         args.output_path += "_with_description"
+    if args.sentence_partition:
+        args.output_path += "_sentence_partition"
 
     if args.model_name == "facebook/bart-large-mnli":
         args.output_path += "_bart"
