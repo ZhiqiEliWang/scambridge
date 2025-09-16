@@ -104,6 +104,25 @@ def plot_distribution(feature_list:List[str], all_feature_score:List[List[float]
         plt.savefig(f"{save_dir}/{feature}_distribution.pdf", bbox_inches="tight")
         plt.close()
 
+    # one plot for all features
+    plt.figure(figsize=(16, 10))
+    sns.histplot(
+        data=df, 
+        x="score", 
+        hue="ground_truth",
+        bins=30, 
+        palette={True: "green", False: "red"}, 
+        alpha=0.6,  # Add some transparency to see overlapping areas
+        multiple="stack"  # Stack the histograms
+    )
+    plt.title(f"Feature Score Distribution for All Features")
+    plt.xlabel("Score")
+    plt.ylabel("Frequency")
+    plt.xlim(0, 1)  # Ensure x-axis is always from 0 to 1
+    plt.tight_layout()
+    plt.savefig(f"{save_dir}/all_features_distribution.pdf", bbox_inches="tight")
+    plt.close()
+
     # calculate ROC AUC, and accuracy for each feature
     roc_auc_list = []
     accuracy_list = []

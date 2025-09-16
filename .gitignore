@@ -4,3 +4,4 @@ data/llm_data/synthetic_ds/*.jsonl
 data/llm_data/synthetic_ds/*.json
 data/ # Or ignore entire data directory
 results/
+models/

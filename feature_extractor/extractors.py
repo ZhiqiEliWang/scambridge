@@ -190,8 +190,8 @@ class ZeroShotClassifier(Extractor):
                 print(f"\n{'Text chunk' if not sentence_partition else 'Sentence'}: {t}")
                 if score['labels']:
                     max_label_len = max(len(lbl) for lbl in score['labels'])
-                    for lbl, sc in zip(score['labels'], score['scores']):
-                        print(f"  {lbl:<{max_label_len}} : {sc:.4f}")
+                    for feature in features:
+                        print(f"  {feature:<{max_label_len}} : {score['scores'][features.index(feature)]:.4f}")
             for lbl, sc in zip(score['labels'], score['scores']):
                 scores[lbl].append(sc)
 
