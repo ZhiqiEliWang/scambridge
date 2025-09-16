@@ -164,7 +164,7 @@ class ZeroShotClassifier(Extractor):
             A list of scores for each candidate label
         """
 
-        if sentence_partition is not False and chunk_size != 0:
+        if sentence_partition is not False and chunk_size > 0:
             raise ValueError("Cannot use both sentence_partition and chunk_size at the same time.")
 
         if feature_description_mapping is not None:
