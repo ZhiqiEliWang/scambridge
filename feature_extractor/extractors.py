@@ -3,7 +3,8 @@ from sentence_transformers import SentenceTransformer
 from typing import List
 import torch
 import sys
-import nltk
+import argparse
+from nltk.tokenize.punkt import PunktSentenceTokenizer
 import re
 
 
@@ -36,23 +37,29 @@ def load_classifier_model(model_name):
         from transformers import pipeline
         clf = pipeline(
             "zero-shot-classification",
-            model=model_name,
+            model=model_name, 
+            hypothesis_template="This message uses {}.",
+            # ^ default hypothesis_template is "This example is {}."
         )
     else:
         raise ValueError(f"Unknown model name: {model_name}")
     return clf
 
 
+
 def partition_into_sentences(text):
     """
-    Partition a text string into a list of sentences using NLTK.
+    Partition text into sentences.
     """
-    sentences = nltk.sent_tokenize(text)
-    new_sentences = []
-    for s in sentences:
-        # partition by escape characters
-        new_sentences += re.split(r'[\n\r]+', s)
-    return new_sentences
+
+    # remove all newlines
+    text = text.replace("\n", " ").replace("\r", " ").replace("\\n", " ").replace("\\r", " ")
+    # remove multiple spaces
+    text = re.sub(' +', ' ', text)
+    tokenizer = PunktSentenceTokenizer()
+    sentences = tokenizer.tokenize(text)
+    return sentences
+
 
 
 class Extractor():
@@ -173,13 +180,18 @@ class ZeroShotClassifier(Extractor):
         else:
             text_list = [text]
 
+        if verbose:
+            print(f"Text partitioned into {len(text_list)} {'sentences' if sentence_partition else 'chunks'}.")
+
         scores = {label: [] for label in features}
         for t in text_list:
             score = self.model(t, candidate_labels=features, multi_label=True)
             if verbose:
-                print(f"Text chunk: {t}")
-                for lbl, sc in zip(score['labels'], score['scores']):
-                    print(f"  {lbl}: {sc:.4f}")
+                print(f"\n{'Text chunk' if not sentence_partition else 'Sentence'}: {t}")
+                if score['labels']:
+                    max_label_len = max(len(lbl) for lbl in score['labels'])
+                    for lbl, sc in zip(score['labels'], score['scores']):
+                        print(f"  {lbl:<{max_label_len}} : {sc:.4f}")
             for lbl, sc in zip(score['labels'], score['scores']):
                 scores[lbl].append(sc)
 
@@ -197,39 +209,27 @@ class ZeroShotClassifier(Extractor):
 
 
 def demo():
-    def calculate_similarity(sentence1, sentence2, model_name="Qwen/Qwen3-Embedding-0.6B"):
-        """
-        Calculate cosine similarity between two sentences using the specified model
-        
-        Args:
-            sentence1: First input sentence
-            sentence2: Second input sentence
-            model_name: Name of the embedding model to use
-            
-        Returns:
-            Cosine similarity score between the two sentences
-        """
-        model = load_embedding_model(model_name)
-        
-        # Generate embeddings
-        embedding1 = model.encode(sentence1)
-        embedding2 = model.encode(sentence2)
-        
-        # Calculate cosine similarity
-        similarity = model.similarity(embedding1, embedding2)
-        
-        return float(similarity)
-    if len(sys.argv) != 4:
-        print("Usage: python sentence_similarity.py \"model_name\" \"sentence 1\" \"sentence 2\"")
-        sys.exit(1)
+    # Given a message, iterate through all sentence and print the pt scores for each sentence
+    parser = argparse.ArgumentParser(description="Process some text.")
+    parser.add_argument("--text", type=str, help="The text to process")
+    parser.add_argument("--model_name", type=str, default="tasksource/deberta-small-long-nli", help="The model name to use")
+    args = parser.parse_args()
+
+    text = args.text
+    extractor = ZeroShotClassifier(args.model_name)
+    pts = [ 
+        "Authority and Impersonation",
+        "Phantom Riches",
+        "Fear and Intimidation",
+        "Liking",
+        "Urgency and Scarcity",
+        "Pretext and trust",
+        "Reciprocity",
+        "Consistency",
+        "Social Proof"
+    ]
+    scores = extractor.extract_features(text, pts, aggregation="max", chunk_size=0, sentence_partition=True, verbose=True)
     
-    model_name = sys.argv[1]
-    sentence1 = sys.argv[2]
-    sentence2 = sys.argv[3]
-
-    similarity = calculate_similarity(sentence1, sentence2, model_name=model_name)
-
-    print(f"Cosine similarity: {similarity:.4f}")
 
 if __name__ == "__main__":
     demo()

@@ -1,6 +1,6 @@
 import argparse
 import json
-from extract_then_classify.extractors import EmbeddingExtractor, ZeroShotClassifier
+from feature_extractor.extractors import EmbeddingExtractor, ZeroShotClassifier
 import pickle
 from tqdm import tqdm
 import matplotlib.pyplot as plt
@@ -58,7 +58,7 @@ def read_psyscam(file_path):
                 raise ValueError(f"Message is not a string: \n{line_dict}")
             messages.append(line_dict["message"])
             if line_dict["scam"] == 1: 
-                scams_idx.add(line_dict["id"])
+                scams_idx.add(line_dict["id"]-1) # file id starts from 1, convert to index starting from 0
             feature_gt.append(line_dict["features"])
     return features, messages, scams_idx, feature_gt
 
@@ -69,7 +69,7 @@ def plot_distribution(feature_list:List[str], all_feature_score:List[List[float]
     ground_truth_df = []
 
     for i, sample_scores in enumerate(all_feature_score): # each message
-        if i+1 not in scams_idx: # index start from 1
+        if i not in scams_idx:
             continue # skip non-scam messages (as only the scam part of PsyScam has ground truth)
         for j, s in enumerate(sample_scores): # each feature's score in a message
             feature_score_df.append(s)
@@ -151,6 +151,25 @@ def plot_distribution(feature_list:List[str], all_feature_score:List[List[float]
         print(f"Feature: {feature}")
         print(f"  ROC AUC: {roc_auc:.4f}, AUPRC: {auprc:.4f}")
         print(f"  At threshold {best_threshold:.4f} (max MCC: {max_mcc:.4f}): Precision: {precision:.4f}, Recall: {recall:.4f}, F1: {f1:.4f}, MCC: {mcc:.4f}")
+
+
+def find_fp(feature_list:List[str], all_feature_score:List[List[float]], scams_idx, feature_gt, threshold=0.8):
+    """
+    List the false positive cases where the feature is not in the ground truth but the score is above the threshold
+    """
+    false_positives = []
+    for i, sample_scores in enumerate(all_feature_score): # each message
+        if i not in scams_idx:
+            continue # skip non-scam messages (as only the scam part of PsyScam has ground truth)
+        for j, feature in enumerate(feature_list):
+            score = sample_scores[j]
+            if feature_gt[i][feature] == 0 and score > threshold:
+                false_positives.append((i, feature, score))
+    # print the false positives
+    for idx, feature, score in false_positives:
+        print(f"False positive in message {idx} - Feature: {feature}, Score: {score:.4f}")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Extract Psyscam features")
     parser.add_argument("--psyscam_path", type=str, default="data/llm_data/synthetic_ds/psy_scam_hybrid.jsonl", help="Path to the psyscam file")
@@ -217,6 +236,7 @@ def main():
             all_feature_score = pickle.load(f)
 
     plot_distribution(feature_list, all_feature_score, scams_idx, feature_gt, args.output_path)
+    find_fp(feature_list, all_feature_score, scams_idx, feature_gt, threshold=0.8)
 
 
 
