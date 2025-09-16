@@ -242,7 +242,8 @@ def main():
                 args.aggregation, 
                 args.chunk_size, 
                 verbose=args.verbose,
-                feature_description_mapping=feature_description_mapping if args.feature_description_mapping else None
+                feature_description_mapping=feature_description_mapping if args.feature_description_mapping else None,
+                sentence_partition=args.sentence_partition
             )
 
             all_feature_score.append(feature_score)
