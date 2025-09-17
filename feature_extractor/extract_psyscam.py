@@ -13,6 +13,7 @@ from sklearn.metrics import roc_auc_score, average_precision_score, f1_score, pr
 import numpy as np
 
 sns.set_context("paper")
+sns.color_palette("pastel")
 
 feature_description_mapping = {
     "Authority and Impersonation": "Authority and Impersonation | Tend to obey authorities and credible individuals | Person claimed to be calling for Finance America, claiming our home warranty was expired",
@@ -205,7 +206,6 @@ def plot_distribution_sentence_level(feature_list:List[str], all_feature_score:L
             hue="scam_label",
             bins=30, 
             kde=True,
-            palette={1: "blue", 0: "orange"}, 
             alpha=0.6,  # Add some transparency to see overlapping areas
             multiple="stack"  # Layer the histograms instead of stacking them
         )
@@ -214,6 +214,7 @@ def plot_distribution_sentence_level(feature_list:List[str], all_feature_score:L
         plt.xlim(0, 1)  # Ensure x-axis is always from 0 to 1
         plt.tight_layout()
         plt.savefig(f"{save_dir}/{feature}_distribution_sentence_level.pdf", bbox_inches="tight")
+        print(f"Saved {save_dir}/{feature}_distribution_sentence_level.pdf")
         plt.close()
 
     # all features in one plot
@@ -223,7 +224,6 @@ def plot_distribution_sentence_level(feature_list:List[str], all_feature_score:L
         x="score", 
         hue="scam_label",
         bins=30, 
-        palette={1: "blue", 0: "orange"}, 
         alpha=0.6,  # Add some transparency to see overlapping areas
         multiple="stack"  # Stack the histograms
     )
@@ -232,6 +232,7 @@ def plot_distribution_sentence_level(feature_list:List[str], all_feature_score:L
     plt.xlim(0, 1)  # Ensure x-axis is always from 0 to 1
     plt.tight_layout()
     plt.savefig(f"{save_dir}/all_features_distribution_sentence_level.pdf", bbox_inches="tight")
+    print(f"Saved {save_dir}/all_features_distribution_sentence_level.pdf")
     plt.close()
 
 
@@ -275,7 +276,8 @@ def main():
         args.output_path += "_with_description"
     if args.sentence_partition:
         args.output_path += "_sentence_partition"
-
+    if args.aggregation is not None:
+        args.output_path += f"_{args.aggregation}"
     if args.model_name == "facebook/bart-large-mnli":
         args.output_path += "_bart"
     elif "tasksource/deberta-small-long-nli" in args.model_name:
@@ -322,9 +324,9 @@ def main():
 
     if args.aggregation is not None:
         plot_distribution(feature_list, all_feature_score, scams_idx, feature_gt, args.output_path)
+        find_fp(feature_list, all_feature_score, scams_idx, feature_gt, threshold=0.8)
     else:
         plot_distribution_sentence_level(feature_list, all_feature_score, scams_idx, args.output_path)
-    find_fp(feature_list, all_feature_score, scams_idx, feature_gt, threshold=0.8)
 
 
 
