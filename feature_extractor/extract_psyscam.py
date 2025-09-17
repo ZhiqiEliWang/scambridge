@@ -65,28 +65,37 @@ def read_psyscam(file_path):
 
 
 def plot_distribution(feature_list:List[str], all_feature_score:List[List[float]], scams_idx, feature_gt, save_dir):
-    feature_label_df = []
-    feature_score_df = []
-    ground_truth_df = []
+    feature_label_scam_df = []
+    feature_score_scam_df = []
+    ground_truth_scam_df = []
+    feature_label_non_scam_df = []
+    feature_score_non_scam_df = []
 
     for i, sample_scores in enumerate(all_feature_score): # each message
         if i not in scams_idx:
-            continue # skip non-scam messages (as only the scam part of PsyScam has ground truth)
-        for j, s in enumerate(sample_scores): # each feature's score in a message
-            feature_score_df.append(s)
-            feature_label_df.append(feature_list[j])
-            ground_truth_df.append(feature_gt[i][feature_list[j]]) # whether the j-th feature is in the ground truth
+            for j, s in enumerate(sample_scores): # each feature's score in a message
+                feature_score_non_scam_df.append(s)
+                feature_label_non_scam_df.append(feature_list[j])
+        else:
+            for j, s in enumerate(sample_scores): # each feature's score in a message
+                feature_score_scam_df.append(s)
+                feature_label_scam_df.append(feature_list[j])
+                ground_truth_scam_df.append(feature_gt[i][feature_list[j]]) # whether the j-th feature is in the ground truth
 
-    df = pd.DataFrame({
-        "feature": feature_label_df,
-        "score": feature_score_df,
-        "ground_truth": ground_truth_df
+    df_scam = pd.DataFrame({
+        "feature": feature_label_scam_df,
+        "score": feature_score_scam_df,
+        "ground_truth": ground_truth_scam_df
+    })
+    df_non_scam = pd.DataFrame({
+        "feature": feature_label_non_scam_df,
+        "score": feature_score_non_scam_df
     })
 
     for feature in feature_list:
         # plot histogram with sns
         plt.figure(figsize=(12, 6))
-        feature_df = df[df["feature"] == feature]
+        feature_df = df_scam[df_scam["feature"] == feature]
         sns.histplot(
             data=feature_df, 
             x="score", 
@@ -108,7 +117,7 @@ def plot_distribution(feature_list:List[str], all_feature_score:List[List[float]
     # one plot for all features
     plt.figure(figsize=(16, 10))
     sns.histplot(
-        data=df, 
+        data=df_scam, 
         x="score", 
         hue="ground_truth",
         bins=30, 
@@ -128,7 +137,7 @@ def plot_distribution(feature_list:List[str], all_feature_score:List[List[float]
     roc_auc_list = []
     accuracy_list = []
     for feature in feature_list:
-        feature_df = df[df["feature"] == feature]
+        feature_df = df_scam[df_scam["feature"] == feature]
         y_true = feature_df["ground_truth"]
         y_scores = feature_df["score"]
         
@@ -172,8 +181,29 @@ def plot_distribution(feature_list:List[str], all_feature_score:List[List[float]
         print(f"  ROC AUC: {roc_auc:.4f}, AUPRC: {auprc:.4f}")
         print(f"  At threshold {best_threshold:.4f} (max MCC: {max_mcc:.4f}): Precision: {precision:.4f}, Recall: {recall:.4f}, F1: {f1:.4f}, MCC: {mcc:.4f}")
 
+    # now, plot the distribution of feature scores wrt it being a scam or not
+    # merge df_scam and df_non_scam
+    df_scam["scam"] = 1
+    df_non_scam["scam"] = 0
+    df_all = pd.concat([df_scam[["feature", "score", "scam"]], df_non_scam[["feature", "score", "scam"]]], ignore_index=True)
+    plt.figure(figsize=(16, 10))
+    sns.histplot(
+        data=df_all, 
+        x="score", 
+        hue="scam",
+        bins=30, 
+        alpha=0.6,  # Add some transparency to see overlapping areas
+        multiple="stack"  # Stack the histograms
+    )
+    plt.xlabel("Score")
+    plt.ylabel("Frequency")
+    plt.xlim(0, 1)  # Ensure x-axis is always from 0 to 1
+    plt.tight_layout()
+    plt.savefig(f"{save_dir}/all_features_distribution_scam_non_scam.pdf", bbox_inches="tight")
+    plt.close()
+    print(f"Saved {save_dir}/all_features_distribution_scam_non_scam.pdf")
 
-def plot_distribution_sentence_level(feature_list:List[str], all_feature_score:List[List[Tuple[str, List[float]]]], scams_idx, save_dir):
+def plot_distribution_no_agg(feature_list:List[str], all_feature_score:List[List[Tuple[str, List[float]]]], scams_idx, save_dir):
     """
     plot the distribution of each feature's score 
     """
@@ -326,7 +356,7 @@ def main():
         plot_distribution(feature_list, all_feature_score, scams_idx, feature_gt, args.output_path)
         find_fp(feature_list, all_feature_score, scams_idx, feature_gt, threshold=0.8)
     else:
-        plot_distribution_sentence_level(feature_list, all_feature_score, scams_idx, args.output_path)
+        plot_distribution_no_agg(feature_list, all_feature_score, scams_idx, args.output_path)
 
 
 
