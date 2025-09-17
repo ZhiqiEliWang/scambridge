@@ -1,6 +1,6 @@
 from email.mime import text
 from sentence_transformers import SentenceTransformer
-from typing import List
+from typing import List, Tuple
 import torch
 import sys
 import argparse
@@ -47,7 +47,7 @@ def load_classifier_model(model_name):
 
 
 
-def partition_into_sentences(text):
+def partition_into_sentences(text, tokenizer) -> List[str]:
     """
     Partition text into sentences.
     """
@@ -56,7 +56,6 @@ def partition_into_sentences(text):
     text = text.replace("\n", " ").replace("\r", " ").replace("\\n", " ").replace("\\r", " ")
     # remove multiple spaces
     text = re.sub(' +', ' ', text)
-    tokenizer = PunktSentenceTokenizer()
     sentences = tokenizer.tokenize(text)
     return sentences
 
@@ -140,6 +139,7 @@ class ZeroShotClassifier(Extractor):
     def __init__(self, model_name):
         super().__init__()
         self.model = load_classifier_model(model_name)
+        self.sentence_tokenizer = None
 
     def extract_features(self, text, 
                          features_name:List[str], 
@@ -149,19 +149,22 @@ class ZeroShotClassifier(Extractor):
                          feature_description_mapping=None,
                          sentence_partition=False,
                          verbose=False,
-                         ) -> List[float]:
+                         ) -> List[float] | List[Tuple[str, List[float]]]:
         """
         extract the features from text
 
         Args:
             text: The input text to extract features from
             features_name: The list of candidate labels to classify
-            aggregation: Not used in this extractor
+            aggregation: The aggregation method to use ("max" or "mean"), or None to return all scores
             chunk_size: The chunk size to use for text splitting (not used in this extractor)
             feature_description_mapping: A mapping of feature names to their descriptions (not used in this extractor)
+            sentence_partition: Whether to partition the text into sentences
+            verbose: Whether to print verbose output
 
         Returns:
             A list of scores for each candidate label
+            or a list of (sentence, list of scores) if aggregation is None
         """
 
         if sentence_partition is not False and chunk_size > 0:
@@ -176,7 +179,10 @@ class ZeroShotClassifier(Extractor):
             step_size = max(1, chunk_size - overlap_size)  # Ensure step size is at least 1
             text_list = [text[i:i+chunk_size] for i in range(0, len(text), step_size)]
         elif sentence_partition:
-            text_list = partition_into_sentences(text)
+            if self.sentence_tokenizer is None:
+                print("Initializing sentence tokenizer to partition text into sentences.")
+                self.sentence_tokenizer = PunktSentenceTokenizer()
+            text_list = partition_into_sentences(text, self.sentence_tokenizer)
         else:
             text_list = [text]
 
@@ -196,14 +202,25 @@ class ZeroShotClassifier(Extractor):
                 scores[lbl].append(sc)
 
         ret = []
-        for lbl in features:
-            if scores[lbl]:
-                if aggregation == "max":
-                    ret.append(float(max(scores[lbl])))
-                elif aggregation == "mean":
-                    ret.append(float(sum(scores[lbl]) / len(scores[lbl])))
-                else:
-                    raise ValueError(f"Unknown aggregation method: {aggregation}")
+        if aggregation is None: # no aggregation, return all scores for each sentence
+            for i, s in enumerate(text_list):
+                sent_scores = []
+                for lbl in features:
+                    if scores[lbl]:
+                        sent_scores.append(scores[lbl][i])
+                    else:
+                        raise ValueError(f"No scores found for label {lbl} for text: {s}")
+                ret.append((s, sent_scores))
+
+        else: # aggregate scores across all sentences
+            for lbl in features:
+                if scores[lbl]:
+                    if aggregation == "max":
+                        ret.append(float(max(scores[lbl])))
+                    elif aggregation == "mean":
+                        ret.append(float(sum(scores[lbl]) / len(scores[lbl])))
+                    else:
+                        raise ValueError(f"Unknown aggregation method: {aggregation}")
 
         return ret
 

@@ -5,11 +5,11 @@ import pickle
 from tqdm import tqdm
 import matplotlib.pyplot as plt
 import seaborn as sns
-from typing import List
+from typing import List, Tuple
 import pandas as pd
 from pathlib import Path
 from llm_query.utils import mkdir_p
-from sklearn.metrics import roc_auc_score, precision_recall_curve, average_precision_score, f1_score, precision_score, recall_score, matthews_corrcoef
+from sklearn.metrics import roc_auc_score, average_precision_score, f1_score, precision_score, recall_score, matthews_corrcoef
 import numpy as np
 
 sns.set_context("paper")
@@ -172,6 +172,69 @@ def plot_distribution(feature_list:List[str], all_feature_score:List[List[float]
         print(f"  At threshold {best_threshold:.4f} (max MCC: {max_mcc:.4f}): Precision: {precision:.4f}, Recall: {recall:.4f}, F1: {f1:.4f}, MCC: {mcc:.4f}")
 
 
+def plot_distribution_sentence_level(feature_list:List[str], all_feature_score:List[List[Tuple[str, List[float]]]], scams_idx, save_dir):
+    """
+    plot the distribution of each feature's score 
+    """
+    sentences = []
+    features = []
+    scores = []
+    scam_labels = []
+
+    for i, sample in enumerate(all_feature_score): # each message
+        for sent, sent_scores in sample: # each sentence
+            for j, s in enumerate(sent_scores): # each feature's score in a sentence
+                sentences.append(sent)
+                features.append(feature_list[j])
+                scores.append(s)
+                scam_labels.append(1 if i in scams_idx else 0)
+
+    df = pd.DataFrame({
+        "sentence": sentences,
+        "feature": features,
+        "score": scores,
+        "scam_label": scam_labels
+    })
+    for feature in feature_list:
+        # plot histogram with sns
+        plt.figure(figsize=(12, 6))
+        feature_df = df[df["feature"] == feature]
+        sns.histplot(
+            data=feature_df, 
+            x="score", 
+            hue="scam_label",
+            bins=30, 
+            kde=True,
+            palette={1: "blue", 0: "orange"}, 
+            alpha=0.6,  # Add some transparency to see overlapping areas
+            multiple="stack"  # Layer the histograms instead of stacking them
+        )
+        plt.xlabel("Score")
+        plt.ylabel("Frequency")
+        plt.xlim(0, 1)  # Ensure x-axis is always from 0 to 1
+        plt.tight_layout()
+        plt.savefig(f"{save_dir}/{feature}_distribution_sentence_level.pdf", bbox_inches="tight")
+        plt.close()
+
+    # all features in one plot
+    plt.figure(figsize=(16, 10))
+    sns.histplot(
+        data=df, 
+        x="score", 
+        hue="scam_label",
+        bins=30, 
+        palette={1: "blue", 0: "orange"}, 
+        alpha=0.6,  # Add some transparency to see overlapping areas
+        multiple="stack"  # Stack the histograms
+    )
+    plt.xlabel("Score")
+    plt.ylabel("Frequency")
+    plt.xlim(0, 1)  # Ensure x-axis is always from 0 to 1
+    plt.tight_layout()
+    plt.savefig(f"{save_dir}/all_features_distribution_sentence_level.pdf", bbox_inches="tight")
+    plt.close()
+
+
 def find_fp(feature_list:List[str], all_feature_score:List[List[float]], scams_idx, feature_gt, threshold=0.8):
     """
     List the false positive cases where the feature is not in the ground truth but the score is above the threshold
@@ -197,7 +260,7 @@ def main():
     parser.add_argument("--chunk_size", type=int, default=-1, help="Chunk size")
     parser.add_argument("--sentence_partition", action="store_true", help="Use sentence partitioning")
     parser.add_argument("--output_path", type=str, default="results/psyscam_toy_example", help="Output path for feature scores")
-    parser.add_argument("--aggregation", type=str, default="max", help="Aggregation method")
+    parser.add_argument("--aggregation", type=str, default=None, help="Aggregation method")
     parser.add_argument("--feature_description_mapping", action="store_true", help="Use feature description mapping")
     parser.add_argument("--verbose", action="store_true", help="Enable verbose output")
 
@@ -245,7 +308,7 @@ def main():
                 args.chunk_size, 
                 verbose=args.verbose,
                 feature_description_mapping=feature_description_mapping if args.feature_description_mapping else None,
-                sentence_partition=args.sentence_partition
+                sentence_partition=args.sentence_partition,
             )
 
             all_feature_score.append(feature_score)
@@ -257,7 +320,10 @@ def main():
         with open(args.output_path + f"/all_feature_scores.pkl", "rb") as f:
             all_feature_score = pickle.load(f)
 
-    plot_distribution(feature_list, all_feature_score, scams_idx, feature_gt, args.output_path)
+    if args.aggregation is not None:
+        plot_distribution(feature_list, all_feature_score, scams_idx, feature_gt, args.output_path)
+    else:
+        plot_distribution_sentence_level(feature_list, all_feature_score, scams_idx, args.output_path)
     find_fp(feature_list, all_feature_score, scams_idx, feature_gt, threshold=0.8)
 
 
