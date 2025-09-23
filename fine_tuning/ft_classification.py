@@ -14,6 +14,7 @@ from sklearn.metrics import accuracy_score, precision_recall_fscore_support
 import os
 from llm_query.utils import mkdir_p
 import hydra
+from hydra.utils import to_absolute_path
 from omegaconf import DictConfig
 
 
@@ -113,7 +114,7 @@ def main(cfg: DictConfig):
 
     # Load and parse dataset
     print("Loading dataset...")
-    df = load_parse_data(cfg.dataset_path)
+    df = load_parse_data(to_absolute_path(cfg.dataset_path))
     
     # Split into train and validation
     print("Splitting dataset...")
