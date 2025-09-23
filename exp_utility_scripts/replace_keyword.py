@@ -3,9 +3,10 @@
 Script to replace '"response"' with '"messages"' in a JSONL file.
 """
 
-import argparse
 import sys
 from pathlib import Path
+import hydra
+from omegaconf import DictConfig
 
 
 def replace_response_with_messages(input_file, output_file=None):
@@ -45,7 +46,7 @@ def replace_response_with_messages(input_file, output_file=None):
             f.write(modified_content)
         
         print(f"Successfully processed '{input_file}'")
-        print(f"Replaced {replacements_made} occurrences of '\"response\"' with '\"messages\"'")
+        print(f"Replaced {replacements_made} occurrences of '"response"' with '"messages"'")
         
         if output_file:
             print(f"Output saved to: '{output_file}'")
@@ -59,23 +60,9 @@ def replace_response_with_messages(input_file, output_file=None):
         return False
 
 
-def main():
-    parser = argparse.ArgumentParser(
-        description='Replace "response" with "messages" in a JSONL file'
-    )
-    parser.add_argument(
-        'input_file',
-        help='Path to the input JSONL file'
-    )
-    parser.add_argument(
-        '-o', '--output',
-        help='Path to the output file (default: overwrite input file)',
-        default=None
-    )
-    
-    args = parser.parse_args()
-    
-    success = replace_response_with_messages(args.input_file, args.output)
+@hydra.main(config_path="config", config_name="config")
+def main(cfg: DictConfig):
+    success = replace_response_with_messages(cfg.input_file, cfg.output)
     sys.exit(0 if success else 1)
 
 

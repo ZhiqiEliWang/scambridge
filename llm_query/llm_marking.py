@@ -1,9 +1,10 @@
-import argparse
 from html import parser
 import json
 from tqdm import tqdm
 import re
 from pathlib import Path
+import hydra
+from omegaconf import DictConfig
 
 
 from interfaces import LLM_Interface
@@ -44,57 +45,45 @@ def apply_template(markers, messages, binary):
     return template
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Process some markers.")
-    parser.add_argument("--markers_file", help="Path to the markers JSON file")
-    parser.add_argument("--llm", default="gemini-2.5-flash", help="Name of the LLM model to use")
-    parser.add_argument("--raw_data_directory", help="Path to the raw data directory")
-    parser.add_argument("--output_directory", help="Path to the output directory")
-    parser.add_argument("--output_file", help="Name of the output file")
-    parser.add_argument("--gt", action="store_true", help="Whether to read ground truth and store it in the output file")
-    parser.add_argument("--test", action="store_true", help="Run in test mode")
-    parser.add_argument("--verbose", action="store_true", help="Enable verbose output")
-    parser.add_argument("--binary", action="store_true", help="Whether the markers are binary (0/1) or continuous values (0-1)")
-    parser.add_argument("--rpm", type=int, default=0, help="Maximum requests per minute (0 for no limit)")
-    args = parser.parse_args()
-
-    markers = load_markers(args.markers_file)
+@hydra.main(config_path="config", config_name="config")
+def main(cfg: DictConfig):
+    markers = load_markers(cfg.markers_file)
     # --- handling 2 types of dataset (csv as external dataset (no id), and jsonl as our dataset)
-    if "csv" in args.raw_data_directory:
-        messages = load_csv(args.raw_data_directory)
+    if "csv" in cfg.raw_data_directory:
+        messages = load_csv(cfg.raw_data_directory)
         ids = [msg_id(m) for m in messages]
         id_msg_gt_zip = zip(ids, messages, [None]*len(messages))
-    elif "jsonl" in args.raw_data_directory:
-        id_msg_gt_zip = load_jsonl(args.raw_data_directory)
+    elif "jsonl" in cfg.raw_data_directory:
+        id_msg_gt_zip = load_jsonl(cfg.raw_data_directory)
     else:
         raise ValueError("Unsupported raw data directory format (not csv nor jsonl)")
 
-    if args.test:
+    if cfg.test:
         id_msg_gt_zip = id_msg_gt_zip[:2]
 
     # directory
-    out_path = Path(args.output_directory) / args.output_file
-    mkdir_p(args.output_directory)
+    out_path = Path(cfg.output_directory) / cfg.output_file
+    mkdir_p(cfg.output_directory)
     done = load_done_ids(out_path)
 
-    rate_limiter = RateLimiter(args.rpm)
-    llm_interface = LLM_Interface(args.llm, generation_schema="deterministic")
+    rate_limiter = RateLimiter(cfg.rpm)
+    llm_interface = LLM_Interface(cfg.llm, generation_schema="deterministic")
 
-    if args.verbose:
+    if cfg.verbose:
         print("first 2 messages:\n", id_msg_gt_zip[:2])
 
     for id, message, gt in tqdm(id_msg_gt_zip, desc="querying messages", total=len(id_msg_gt_zip)):
         if id in done:
             continue
-        query = apply_template(markers, message, args.binary)
-        if args.verbose:
+        query = apply_template(markers, message, cfg.binary)
+        if cfg.verbose:
             print(f"Query for message ID {id}:\n{query}\n")
 
         json_response = {}
         for i in range(5): # try up to 5 times
             rate_limiter.wait_if_needed()
             response = llm_interface.llm_marking(query, markers)
-            if args.verbose:
+            if cfg.verbose:
                 print(response)
                 
             last_raw_response = response
@@ -111,20 +100,20 @@ def main():
                         "error": "Failed to parse JSON after 5 attempts",
                         "last_raw_response": last_raw_response
                     }
-        if args.gt:
+        if cfg.gt:
             write_jsonl(out_path, {"id": id, "message": message, "scam": gt, "annotation": json_response})
         write_jsonl(out_path, {"id": id, "message": message, "annotation": json_response})
 
     # write the meta data of this run
     query_meta = llm_interface.get_metadata()
     meta_data = {
-        "markers_file": args.markers_file,
-        "llm": args.llm,
-        "raw_data_directory": args.raw_data_directory,
-        "output_directory": args.output_directory,
-        "output_file": args.output_file,
-        "test_mode": args.test,
-        "rpm": args.rpm,
+        "markers_file": cfg.markers_file,
+        "llm": cfg.llm,
+        "raw_data_directory": cfg.raw_data_directory,
+        "output_directory": cfg.output_directory,
+        "output_file": cfg.output_file,
+        "test_mode": cfg.test,
+        "rpm": cfg.rpm,
         "total_messages": len(id_msg_gt_zip),
         "query_meta": query_meta
     }

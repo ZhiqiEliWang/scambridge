@@ -1,8 +1,9 @@
 import csv
 import json
-import argparse
 import os
 from pathlib import Path
+import hydra
+from omegaconf import DictConfig
 
 import csv
 import json
@@ -108,50 +109,20 @@ def convert_csv_to_jsonl(csv_file_path, jsonl_file_path):
     
     return True
 
-def main():
-    # Set up command line argument parser
-    parser = argparse.ArgumentParser(
-        description='Convert CSV scam dataset to JSONL format',
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog='''
-Example usage:
-  python %(prog)s input.csv output_dir/
-  python %(prog)s data/scams.csv results/
-  python %(prog)s scam_dataset.csv . 
-        '''
-    )
-    
-    parser.add_argument(
-        'input_csv',
-        help='Path to the input CSV file'
-    )
-    
-    parser.add_argument(
-        'output_dir',
-        help='Directory where the output JSONL file will be saved'
-    )
-    
-    parser.add_argument(
-        '-o', '--output-name',
-        help='Custom name for the output file (default: same as input with .jsonl extension)',
-        default=None
-    )
-    
-    # Parse arguments
-    args = parser.parse_args()
-    
+@hydra.main(config_path="config", config_name="config")
+def main(cfg: DictConfig):
     # Validate input CSV file
-    csv_path = Path(args.input_csv)
+    csv_path = Path(cfg.input_csv)
     if not csv_path.exists():
-        print(f"Error: Input CSV file '{args.input_csv}' not found.")
+        print(f"Error: Input CSV file '{cfg.input_csv}' not found.")
         return 1
     
     if not csv_path.is_file():
-        print(f"Error: '{args.input_csv}' is not a file.")
+        print(f"Error: '{cfg.input_csv}' is not a file.")
         return 1
     
     # Validate and create output directory if needed
-    output_dir = Path(args.output_dir)
+    output_dir = Path(cfg.output_dir)
     if not output_dir.exists():
         try:
             output_dir.mkdir(parents=True, exist_ok=True)
@@ -161,12 +132,12 @@ Example usage:
             return 1
     
     if not output_dir.is_dir():
-        print(f"Error: '{args.output_dir}' is not a directory.")
+        print(f"Error: '{cfg.output_dir}' is not a directory.")
         return 1
     
     # Determine output file name
-    if args.output_name:
-        output_filename = args.output_name
+    if cfg.output_name:
+        output_filename = cfg.output_name
         if not output_filename.endswith('.jsonl'):
             output_filename += '.jsonl'
     else:

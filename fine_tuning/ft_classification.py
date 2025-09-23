@@ -10,11 +10,11 @@ from transformers import (
 )
 from datasets import Dataset, DatasetDict
 import torch
-import argparse
 from sklearn.metrics import accuracy_score, precision_recall_fscore_support
 import os
 from llm_query.utils import mkdir_p
-
+import hydra
+from omegaconf import DictConfig
 
 
 def load_parse_data(dataset_path):
@@ -93,92 +93,55 @@ def compute_metrics(eval_pred: EvalPrediction):
     }
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Fine-tune a text classification model for NLI.")
-    parser.add_argument("--model_name", type=str, default="tasksource/deberta-small-long-nli", 
-                        help="Pre-trained model name or path")
-    parser.add_argument("--dataset_path", type=str, default="data/raw_data/psy_scam_d2_pt_pairs.json", 
-                        help="Path to the dataset")
-    parser.add_argument("--seed", type=int, default=42, 
-                        help="Random seed for reproducibility")
-    parser.add_argument("--output_path", type=str, default="models/deberta_nli_ft", 
-                        help="Path to save the fine-tuned model")
-    
-    # Training hyperparameters
-    parser.add_argument("--learning_rate", type=float, default=1e-4, 
-                        help="Learning rate for training")
-    parser.add_argument("--per_device_train_batch_size", type=int, default=256, 
-                        help="Batch size per device during training")
-    parser.add_argument("--per_device_eval_batch_size", type=int, default=256, 
-                        help="Batch size per device during evaluation")
-    parser.add_argument("--gradient_accumulation_steps", type=int, default=2, 
-                        help="Number of steps to accumulate gradients before updating")
-    parser.add_argument("--warmup_ratio", type=float, default=0.06, 
-                        help="Warmup ratio for learning rate scheduler")
-    parser.add_argument("--logging_steps", type=int, default=10, 
-                        help="Number of steps between logging training metrics")
-    parser.add_argument("--save_steps", type=int, default=5000, 
-                        help="Number of steps between saving checkpoints")
-    parser.add_argument("--max_length", type=int, default=512, 
-                        help="Maximum sequence length")
-    parser.add_argument("--train_ratio", type=float, default=0.9, 
-                        help="Ratio of data to use for training")
-    parser.add_argument("--num_train_epochs", type=int, default=3, 
-                        help="Number of training epochs (overrides max_steps if set)")
-    # New W&B arguments
-    parser.add_argument("--use_wandb", action="store_true", help="Enable Weights & Biases logging")
-    parser.add_argument("--wandb_project", type=str, default="scam-detect-nli", help="W&B project name")
-    parser.add_argument("--wandb_run_name", type=str, default=None, help="Optional W&B run name")
-
-    args = parser.parse_args()
-
+@hydra.main(config_path="config", config_name="config")
+def main(cfg: DictConfig):
     # Set seed for reproducibility
-    torch.manual_seed(args.seed)
-    np.random.seed(args.seed)
+    torch.manual_seed(cfg.seed)
+    np.random.seed(cfg.seed)
 
     # Optional W&B init (before TrainingArguments so report_to is accurate)
-    if args.use_wandb:
+    if cfg.use_wandb:
         try:
             import wandb  # type: ignore
-            wandb.init(project=args.wandb_project, name=args.wandb_run_name, config=vars(args))
+            wandb.init(project=cfg.wandb_project, name=cfg.wandb_run_name, config=dict(cfg))
         except ImportError:
             print("wandb not installed. Proceeding without W&B logging.")
-            args.use_wandb = False
+            cfg.use_wandb = False
 
     # Create output directory
-    mkdir_p(args.output_path)
+    mkdir_p(cfg.output_path)
 
     # Load and parse dataset
     print("Loading dataset...")
-    df = load_parse_data(args.dataset_path)
+    df = load_parse_data(cfg.dataset_path)
     
     # Split into train and validation
     print("Splitting dataset...")
-    train_df, val_df = train_validation_split(df, train_ratio=args.train_ratio, seed=args.seed)
+    train_df, val_df = train_validation_split(df, train_ratio=cfg.train_ratio, seed=cfg.seed)
     
     # Convert to Hugging Face Dataset format
     train_dataset = Dataset.from_pandas(train_df)
     val_dataset = Dataset.from_pandas(val_df)
     
     # Load tokenizer and model
-    print(f"Loading tokenizer and model: {args.model_name}")
-    tokenizer = AutoTokenizer.from_pretrained(args.model_name)
+    print(f"Loading tokenizer and model: {cfg.model_name}")
+    tokenizer = AutoTokenizer.from_pretrained(cfg.model_name)
     
     model = AutoModelForSequenceClassification.from_pretrained(
-        args.model_name,
+        cfg.model_name,
         num_labels=3,
     )
     
     # Tokenize datasets
     print("Tokenizing datasets...")
     tokenized_train = train_dataset.map(
-        lambda x: tokenize_function(x, tokenizer, args.max_length),
+        lambda x: tokenize_function(x, tokenizer, cfg.max_length),
         batched=True,
         remove_columns=['premise', 'hypothesis']
     )
     
     tokenized_val = val_dataset.map(
-        lambda x: tokenize_function(x, tokenizer, args.max_length),
+        lambda x: tokenize_function(x, tokenizer, cfg.max_length),
         batched=True,
         remove_columns=['premise', 'hypothesis']
     )
@@ -188,26 +151,26 @@ def main():
     
     # Training arguments
     training_args = TrainingArguments(
-        output_dir=args.output_path,
-        num_train_epochs=args.num_train_epochs,
-        per_device_train_batch_size=args.per_device_train_batch_size,
-        per_device_eval_batch_size=args.per_device_eval_batch_size,
-        gradient_accumulation_steps=args.gradient_accumulation_steps,
-        warmup_ratio=args.warmup_ratio,
-        learning_rate=args.learning_rate,
-        logging_dir=f"{args.output_path}/logs",
-        logging_steps=args.logging_steps,
+        output_dir=cfg.output_path,
+        num_train_epochs=cfg.num_train_epochs,
+        per_device_train_batch_size=cfg.per_device_train_batch_size,
+        per_device_eval_batch_size=cfg.per_device_eval_batch_size,
+        gradient_accumulation_steps=cfg.gradient_accumulation_steps,
+        warmup_ratio=cfg.warmup_ratio,
+        learning_rate=cfg.learning_rate,
+        logging_dir=f"{cfg.output_path}/logs",
+        logging_steps=cfg.logging_steps,
         eval_strategy="epoch",
         save_strategy="no",
         save_total_limit=3,
         metric_for_best_model="accuracy",
         greater_is_better=True,
-        seed=args.seed,
+        seed=cfg.seed,
         fp16=torch.cuda.is_available(),
         dataloader_num_workers=1,
         remove_unused_columns=False,
-        report_to=["wandb"] if args.use_wandb else "none",
-        run_name=args.wandb_run_name if args.use_wandb else None
+        report_to=["wandb"] if cfg.use_wandb else "none",
+        run_name=cfg.wandb_run_name if cfg.use_wandb else None
     )
     
     # Initialize trainer
@@ -226,9 +189,9 @@ def main():
     trainer.train()
     
     # Save the final model
-    print(f"Saving model to {args.output_path}")
-    trainer.save_model(args.output_path)
-    tokenizer.save_pretrained(args.output_path)
+    print(f"Saving model to {cfg.output_path}")
+    trainer.save_model(cfg.output_path)
+    tokenizer.save_pretrained(cfg.output_path)
     
     # Evaluate on validation set
     print("Final evaluation...")
@@ -236,7 +199,7 @@ def main():
     print(f"Evaluation results: {eval_results}")
     
     # Save evaluation results
-    with open(f"{args.output_path}/eval_results.txt", "w") as f:
+    with open(f"{cfg.output_path}/eval_results.txt", "w") as f:
         for key, value in eval_results.items():
             f.write(f"{key}: {value}\n")
     

@@ -3,7 +3,8 @@ import seaborn as sns
 import pandas as pd
 import json
 from pathlib import Path
-import argparse
+import hydra
+from omegaconf import DictConfig
 from llm_query.utils import mkdir_p, title_case_remove_underscores
 
 sns.set_context("paper")
@@ -223,28 +224,18 @@ def gt_llm_annotation_comparison(traits_gt_vs_score_df, traits, output_dir):
     plt.close()
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Compare binary vs score marking results.")
-    parser.add_argument("--scam_digger_binary_annotation_dir", type=str, default="data/llm_data/scamdigger_scams_messages_marked_binary_greedy.jsonl")
-    parser.add_argument("--scam_digger_score_annotation_dir", type=str, default="data/llm_data/scamdigger_scams_messages_marked_score_greedy.jsonl")
-    parser.add_argument("--synthetics_binary_annotation_dir", type=str, default="data/llm_data/synthetics_ds_messages_marked_binary.jsonl")
-    parser.add_argument("--synthetics_score_annotation_dir", type=str, default="data/llm_data/synthetics_ds_messages_marked_score.jsonl")
+@hydra.main(config_path="config", config_name="config")
+def main(cfg: DictConfig):
+    scam_digger_df, traits = read_scam_digger(cfg.scam_digger_binary_annotation_dir, cfg.scam_digger_score_annotation_dir)
+    mkdir_p(cfg.output_dir + "/scam_digger")
+    score_distributions(scam_digger_df, traits, cfg.output_dir + "/scam_digger")
 
-    # scenario file to check the presence of markers
-    parser.add_argument("--synthetics_scam_scenario_dir", type=str, default="data/llm_data/synthetic_ds/scam_scenarios1000.json")
-    parser.add_argument("--output_dir", type=str, default="results/analysis_scripts/binary_vs_score")
-    args = parser.parse_args()
-
-    scam_digger_df, traits = read_scam_digger(args.scam_digger_binary_annotation_dir, args.scam_digger_score_annotation_dir)
-    mkdir_p(args.output_dir + "/scam_digger")
-    score_distributions(scam_digger_df, traits, args.output_dir + "/scam_digger")
-
-    traits_gt_vs_score_df, trait_binary_vs_score_df, traits = read_synthetics_ds(args.synthetics_score_annotation_dir, 
-                                                                                 args.synthetics_binary_annotation_dir,
-                                                                                 args.synthetics_scam_scenario_dir)
-    mkdir_p(args.output_dir + "/synthetics")
-    score_distributions(trait_binary_vs_score_df, traits, args.output_dir + "/synthetics")
-    gt_llm_annotation_comparison(traits_gt_vs_score_df, traits, args.output_dir + "/synthetics")
+    traits_gt_vs_score_df, trait_binary_vs_score_df, traits = read_synthetics_ds(cfg.synthetics_score_annotation_dir, 
+                                                                                 cfg.synthetics_binary_annotation_dir,
+                                                                                 cfg.synthetics_scam_scenario_dir)
+    mkdir_p(cfg.output_dir + "/synthetics")
+    score_distributions(trait_binary_vs_score_df, traits, cfg.output_dir + "/synthetics")
+    gt_llm_annotation_comparison(traits_gt_vs_score_df, traits, cfg.output_dir + "/synthetics")
 
 
 if __name__ == "__main__":

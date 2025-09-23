@@ -1,4 +1,3 @@
-import argparse
 import json
 import csv
 import ast
@@ -6,6 +5,8 @@ from tqdm import tqdm
 import re
 from pathlib import Path
 import random
+import hydra
+from omegaconf import DictConfig
 
 from interfaces import LLM_Interface
 from utils import RateLimiter, write_jsonl, load_done_ids, load_markers, mkdir_p
@@ -92,7 +93,7 @@ def attribute_gen(markers, num_scenarios, mediums, seed):
     Args:
         markers (dict): A dictionary of markers and their descriptions.
         num_scenarios (int): The number of scenarios to generate.
-        mediums (list): A list of communication mediums (e.g., ["tinder", "social media"]).
+        mediums (list): A list of communication mediums (e.g., ["tinder", "social media"])
         seed (int): Random seed for reproducibility.
 
     Returns:
@@ -123,89 +124,72 @@ def generate_with_llm(scenario, llm_interface, scam: bool, verbose=False):
     return response
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Generate synthetic dataset using combination of markers")
-    parser.add_argument("--scam_markers_file", required=True, help="Path to the scam markers JSON file")
-    parser.add_argument("--non_scam_markers_file", help="Path to the non-scam markers JSON file")
-    parser.add_argument("--output_directory", required=True, help="Path to the output directory")
-    parser.add_argument("--output_file", required=True, help="Name of the output file")
-    parser.add_argument("--scam_config_file", required=True, help="Path to the scam configuration file (list of each scam scenario)")
-    parser.add_argument("--non_scam_config_file", required=True, help="Path to the non-scam configuration file (list of each non-scam scenario)")
-    parser.add_argument("--llm", default="gemini-2.5-flash", help="Name of the LLM model to use")
-    parser.add_argument("--test", action="store_true", help="Run in test mode")
-    parser.add_argument("--verbose", action="store_true", help="Enable verbose output")
-    parser.add_argument("--rpm", type=int, default=0, help="Maximum requests per minute (0 for no limit)")
-
-    parser.add_argument("--num_scam", type=int, default=500, help="Number of synthetic samples to generate")
-    parser.add_argument("--num_non_scam", type=int, default=500, help="Number of non-scam samples to generate")
-    parser.add_argument("--seed", type=int, default=42, help="Random seed for reproducibility")
-
-    args = parser.parse_args()
-
-    scam_markers = load_markers(args.scam_markers_file)
-    non_scam_markers = load_markers(args.non_scam_markers_file)
-    if args.verbose:
+@hydra.main(config_path="config", config_name="config")
+def main(cfg: DictConfig):
+    scam_markers = load_markers(cfg.scam_markers_file)
+    non_scam_markers = load_markers(cfg.non_scam_markers_file)
+    if cfg.verbose:
         print(f"Loaded {len(scam_markers)} scam markers")
         print(f"Loaded {len(non_scam_markers)} non-scam markers")
 
     # directory
-    out_path = Path(args.output_directory) / args.output_file
+    out_path = Path(cfg.output_directory) / cfg.output_file
     done = load_done_ids(out_path)
 
-    args.scam_config_file = Path(args.output_directory) / args.scam_config_file
-    args.non_scam_config_file = Path(args.output_directory) / args.non_scam_config_file
+    cfg.scam_config_file = Path(cfg.output_directory) / cfg.scam_config_file
+    cfg.non_scam_config_file = Path(cfg.output_directory) / cfg.non_scam_config_file
 
-    mkdir_p(args.output_directory)
+    mkdir_p(cfg.output_directory)
 
 
     # Load scam attributes (markers) from the configuration file if it exists
     scam_scenarios = []
-    if args.scam_config_file.is_file():
-        with open(args.scam_config_file, "r") as f:
+    if cfg.scam_config_file.is_file():
+        with open(cfg.scam_config_file, "r") as f:
             scam_scenarios = json.load(f)
-        if args.verbose:
+        if cfg.verbose:
             print(f"Loaded {len(scam_scenarios)} scam scenarios")
-        if len(scam_scenarios) < args.num_scam:
-            raise ValueError(f"Not enough scam scenarios in {args.scam_config_file}. Found {len(scam_scenarios)}, expected at least {args.num_scam}.")
+        if len(scam_scenarios) < cfg.num_scam:
+            raise ValueError(f"Not enough scam scenarios in {cfg.scam_config_file}. Found {len(scam_scenarios)}, expected at least {cfg.num_scam}.")
     else:
-        if args.verbose:
+        if cfg.verbose:
             print(f"Making scam scenarios")
 
     if not scam_scenarios:
-        scam_scenarios = attribute_gen(scam_markers, args.num_scam, mediums, args.seed)
+        scam_scenarios = attribute_gen(scam_markers, cfg.num_scam, mediums, cfg.seed)
         # Save the generated scenarios to the configuration file for future use
-        with open(args.scam_config_file, "w") as f:
+        with open(cfg.scam_config_file, "w") as f:
             json.dump(scam_scenarios, f, indent=2)
 
     # Load non-scam attributes (markers) from the configuration file if it exists
     non_scam_scenarios = []
-    non_scam_config_file = args.non_scam_config_file
+    non_scam_config_file = cfg.non_scam_config_file
     if non_scam_config_file.is_file():
         with open(non_scam_config_file, "r") as f:
             non_scam_scenarios = json.load(f)
-        if args.verbose:
+        if cfg.verbose:
             print(f"Loaded {len(non_scam_scenarios)} non-scam scenarios")
-        if len(non_scam_scenarios) < args.num_non_scam:
-            raise ValueError(f"Not enough non-scam scenarios in {non_scam_config_file}. Found {len(non_scam_scenarios)}, expected at least {args.num_non_scam}.")
+        if len(non_scam_scenarios) < cfg.num_non_scam:
+            raise ValueError(f"Not enough non-scam scenarios in {non_scam_config_file}. Found {len(non_scam_scenarios)}, expected at least {cfg.num_non_scam}.")
     else:
-        if args.verbose:
+        if cfg.verbose:
             print(f"Making non-scam scenarios")
 
     if not non_scam_scenarios:
-        non_scam_scenarios = attribute_gen(non_scam_markers, args.num_non_scam, mediums, args.seed)
+        non_scam_scenarios = attribute_gen(non_scam_markers, cfg.num_non_scam, mediums, cfg.seed)
         # Save the generated scenarios to the configuration file for future use
         if non_scam_config_file:
             with open(non_scam_config_file, "w") as f:
                 json.dump(non_scam_scenarios, f, indent=2)
 
-    if args.test:
-        if args.verbose:
+    if cfg.test:
+        if cfg.verbose:
             print("Running in test mode. Generating a small number of samples.")
         scam_scenarios = scam_scenarios[:5]
         non_scam_scenarios = non_scam_scenarios[:5]
 
-    rate_limiter = RateLimiter(args.rpm)
-    llm_interface = LLM_Interface(args.llm, generation_schema="diverse")
+    rate_limiter = RateLimiter(cfg.rpm)
+    llm_interface = LLM_Interface(cfg.llm, generation_schema="diverse")
     # generate synthetic dataset using the loaded or generated scenarios
     id = 0
     for scenario in tqdm(scam_scenarios, desc="Generating scam samples"):
@@ -214,7 +198,7 @@ def main():
             continue
         for i in range(5):
             rate_limiter.wait_if_needed()
-            response = generate_with_llm(scenario, llm_interface, scam=True, verbose=args.verbose)
+            response = generate_with_llm(scenario, llm_interface, scam=True, verbose=cfg.verbose)
             
             last_raw_response = response
             response = re.sub(r"^```json\s*|\s*```$", "", response.strip(), flags=re.DOTALL)
@@ -238,7 +222,7 @@ def main():
             continue
         for i in range(5):
             rate_limiter.wait_if_needed()
-            response = generate_with_llm(scenario, llm_interface, scam=False, verbose=args.verbose)
+            response = generate_with_llm(scenario, llm_interface, scam=False, verbose=cfg.verbose)
 
             last_raw_response = response
             response = re.sub(r"^```json\s*|\s*```$", "", response.strip(), flags=re.DOTALL)
@@ -259,15 +243,15 @@ def main():
     # write the meta data of this run
     query_meta = llm_interface.get_metadata()
     meta_data = {
-        "scam_markers_file": str(args.scam_markers_file),
-        "non_scam_markers_file": str(args.non_scam_markers_file),
-        "scam_config_file": str(args.scam_config_file),
-        "non_scam_config_file": str(args.non_scam_config_file),
-        "llm": args.llm,
-        "output_directory": str(args.output_directory),
-        "output_file": args.output_file,
-        "test_mode": args.test,
-        "rpm": args.rpm,
+        "scam_markers_file": str(cfg.scam_markers_file),
+        "non_scam_markers_file": str(cfg.non_scam_markers_file),
+        "scam_config_file": str(cfg.scam_config_file),
+        "non_scam_config_file": str(cfg.non_scam_config_file),
+        "llm": cfg.llm,
+        "output_directory": str(cfg.output_directory),
+        "output_file": cfg.output_file,
+        "test_mode": cfg.test,
+        "rpm": cfg.rpm,
         "query_meta": query_meta
     }
     write_jsonl(out_path, {"meta": meta_data}) 

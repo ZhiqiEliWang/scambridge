@@ -3,9 +3,10 @@ from sentence_transformers import SentenceTransformer
 from typing import List, Tuple
 import torch
 import sys
-import argparse
-from nltk.tokenize.punkt import PunktSentenceTokenizer
 import re
+import hydra
+from omegaconf import DictConfig
+from nltk.tokenize.punkt import PunktSentenceTokenizer
 
 
 def load_embedding_model(model_name):
@@ -225,15 +226,11 @@ class ZeroShotClassifier(Extractor):
         return ret
 
 
-def demo():
+@hydra.main(config_path="config", config_name="config")
+def demo(cfg: DictConfig):
     # Given a message, iterate through all sentence and print the pt scores for each sentence
-    parser = argparse.ArgumentParser(description="Process some text.")
-    parser.add_argument("--text", type=str, help="The text to process")
-    parser.add_argument("--model_name", type=str, default="tasksource/deberta-small-long-nli", help="The model name to use")
-    args = parser.parse_args()
-
-    text = args.text
-    extractor = ZeroShotClassifier(args.model_name)
+    text = cfg.text
+    extractor = ZeroShotClassifier(cfg.model_name)
     pts = [ 
         "Authority and Impersonation",
         "Phantom Riches",

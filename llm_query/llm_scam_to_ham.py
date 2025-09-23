@@ -1,4 +1,3 @@
-import argparse
 import json
 import csv
 import ast
@@ -6,6 +5,8 @@ from tqdm import tqdm
 import re
 from pathlib import Path
 import random
+import hydra
+from omegaconf import DictConfig
 
 from interfaces import LLM_Interface
 from utils import RateLimiter, write_jsonl, load_done_ids, mkdir_p
@@ -74,39 +75,27 @@ def generate_with_llm(message, llm_interface, verbose=False):
     return response
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Generate synthetic dataset using combination of markers")
-    parser.add_argument("--input_file", required=True, help="Path to the file for scam")
-    parser.add_argument("--output_directory", required=True, help="Path to the output directory")
-    parser.add_argument("--output_file", required=True, help="Name of the output file")
-    parser.add_argument("--llm", default="gemini-2.5-pro", help="Name of the LLM model to use")
-    parser.add_argument("--test", action="store_true", help="Run in test mode")
-    parser.add_argument("--verbose", action="store_true", help="Enable verbose output")
-    parser.add_argument("--rpm", type=int, default=0, help="Maximum requests per minute (0 for no limit)")
-
-    parser.add_argument("--seed", type=int, default=42, help="Random seed for reproducibility")
-
-    args = parser.parse_args()
-
+@hydra.main(config_path="config", config_name="config")
+def main(cfg: DictConfig):
     # seed
-    random.seed(args.seed)
+    random.seed(cfg.seed)
 
     # directory
-    scams = load_jsonl(args.input_file)
-    if args.test:
+    scams = load_jsonl(cfg.input_file)
+    if cfg.test:
         scams = scams[:3]
 
-    out_path = Path(args.output_directory) / args.output_file
+    out_path = Path(cfg.output_directory) / cfg.output_file
     done = load_done_ids(out_path)
-    mkdir_p(args.output_directory)
+    mkdir_p(cfg.output_directory)
 
-    if args.test:
-        if args.verbose:
+    if cfg.test:
+        if cfg.verbose:
             print("Running in test mode. Generating a small number of samples.")
 
 
-    rate_limiter = RateLimiter(args.rpm)
-    llm_interface = LLM_Interface(args.llm, generation_schema="diverse")
+    rate_limiter = RateLimiter(cfg.rpm)
+    llm_interface = LLM_Interface(cfg.llm, generation_schema="diverse")
 
     # copy the scam messages to the new file
     for scam in scams:
@@ -122,7 +111,7 @@ def main():
             continue
         for i in range(5):
             rate_limiter.wait_if_needed()
-            response = generate_with_llm(scam["message"], llm_interface, verbose=args.verbose)
+            response = generate_with_llm(scam["message"], llm_interface, verbose=cfg.verbose)
 
             last_raw_response = response
             response = re.sub(r"^```json\s*|\s*```$", "", response.strip(), flags=re.DOTALL)
@@ -142,12 +131,12 @@ def main():
     # write the meta data of this run
     query_meta = llm_interface.get_metadata()
     meta_data = {
-        "input_file": str(args.input_file),
-        "llm": args.llm,
-        "output_directory": str(args.output_directory),
-        "output_file": args.output_file,
-        "test_mode": args.test,
-        "rpm": args.rpm,
+        "input_file": str(cfg.input_file),
+        "llm": cfg.llm,
+        "output_directory": str(cfg.output_directory),
+        "output_file": cfg.output_file,
+        "test_mode": cfg.test,
+        "rpm": cfg.rpm,
         "query_meta": query_meta
     }
     write_jsonl(out_path, {"meta": meta_data}) 

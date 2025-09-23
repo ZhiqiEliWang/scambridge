@@ -1,9 +1,10 @@
 import csv
 import json
-import argparse
 import ast
 from pathlib import Path
 from collections import defaultdict
+import hydra
+from omegaconf import DictConfig
 
 def extract_pt_pairs_simple(csv_file_path, json_file_path, output_format='pairs'):
     """
@@ -19,7 +20,7 @@ def extract_pt_pairs_simple(csv_file_path, json_file_path, output_format='pairs'
     pt_pairs = []
     pt_dict = defaultdict(list)
     
-    print(f"Reading CSV file: {csv_file_path}")
+    print(f"Reading CSV file: {csv_path}")
     
     with open(csv_file_path, 'r', encoding='utf-8') as csvfile:
         reader = csv.DictReader(csvfile)
@@ -138,71 +139,20 @@ def extract_to_jsonl(csv_file_path, jsonl_file_path, format_type='simple'):
     print(f"✓ Clean JSONL saved to: {jsonl_file_path}")
     return True
 
-def main():
-    parser = argparse.ArgumentParser(
-        description='Extract clean PT label-example pairs for fine-tuning',
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog='''
-Output formats:
-
-  pairs:     List of {"pt": "...", "example": "..."} objects
-  dict:      Dictionary mapping PT labels to lists of examples
-  training:  {"prompt": "...", "completion": "..."} for fine-tuning
-  labeled:   {"text": "...", "label": "..."} for classification
-  minimal:   Simple {"PT_label": "example"} mapping
-
-Example usage:
-  python %(prog)s input.csv output_dir/                    # Default pairs format
-  python %(prog)s input.csv . --format dict               # PT->examples dictionary
-  python %(prog)s input.csv . --format training           # Fine-tuning format
-  python %(prog)s input.csv . --jsonl                     # JSONL output
-  python %(prog)s input.csv . --jsonl --format training   # Training JSONL
-        '''
-    )
-    
-    parser.add_argument(
-        'input_csv',
-        help='Path to the input CSV file'
-    )
-    
-    parser.add_argument(
-        'output_dir',
-        help='Directory where the output file will be saved'
-    )
-    
-    parser.add_argument(
-        '-o', '--output-name',
-        help='Custom name for the output file (without extension)',
-        default=None
-    )
-    
-    parser.add_argument(
-        '-f', '--format',
-        choices=['pairs', 'dict', 'training', 'labeled', 'minimal'],
-        default='pairs',
-        help='Output format for the PT pairs (default: pairs)'
-    )
-    
-    parser.add_argument(
-        '--jsonl',
-        action='store_true',
-        help='Output as JSONL (one pair per line) instead of JSON'
-    )
-    
-    args = parser.parse_args()
-    
+@hydra.main(config_path="config", config_name="config")
+def main(cfg: DictConfig):
     # Validate input CSV file
-    csv_path = Path(args.input_csv)
+    csv_path = Path(cfg.input_csv)
     if not csv_path.exists():
-        print(f"Error: Input CSV file '{args.input_csv}' not found.")
+        print(f"Error: Input CSV file '{cfg.input_csv}' not found.")
         return 1
     
     if not csv_path.is_file():
-        print(f"Error: '{args.input_csv}' is not a file.")
+        print(f"Error: '{cfg.input_csv}' is not a file.")
         return 1
     
     # Validate and create output directory if needed
-    output_dir = Path(args.output_dir)
+    output_dir = Path(cfg.output_dir)
     if not output_dir.exists():
         try:
             output_dir.mkdir(parents=True, exist_ok=True)
@@ -212,14 +162,14 @@ Example usage:
             return 1
     
     if not output_dir.is_dir():
-        print(f"Error: '{args.output_dir}' is not a directory.")
+        print(f"Error: '{cfg.output_dir}' is not a directory.")
         return 1
     
     # Determine output file name and extension
-    extension = '.jsonl' if args.jsonl else '.json'
+    extension = '.jsonl' if cfg.jsonl else '.json'
     
-    if args.output_name:
-        output_filename = args.output_name
+    if cfg.output_name:
+        output_filename = cfg.output_name
         if not output_filename.endswith(extension):
             output_filename += extension
     else:
@@ -232,17 +182,17 @@ Example usage:
     print(f"=== Configuration ===")
     print(f"Input CSV: {csv_path.absolute()}")
     print(f"Output: {output_path.absolute()}")
-    print(f"Format: {args.format}")
-    print(f"Type: {'JSONL' if args.jsonl else 'JSON'}")
+    print(f"Format: {cfg.format}")
+    print(f"Type: {'JSONL' if cfg.jsonl else 'JSON'}")
     print("-" * 50)
     
     # Run the extraction
-    if args.jsonl:
+    if cfg.jsonl:
         # Use 'simple' format for pairs, keep others as is
-        format_type = 'simple' if args.format == 'pairs' else args.format
+        format_type = 'simple' if cfg.format == 'pairs' else cfg.format
         success = extract_to_jsonl(str(csv_path), str(output_path), format_type)
     else:
-        success = extract_pt_pairs_simple(str(csv_path), str(output_path), args.format)
+        success = extract_pt_pairs_simple(str(csv_path), str(output_path), cfg.format)
     
     return 0 if success else 1
 
