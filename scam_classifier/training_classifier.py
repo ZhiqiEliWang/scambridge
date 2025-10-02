@@ -525,8 +525,8 @@ def main(cfg: DictConfig):
     print("Dataset loaded successfully")
 
     # dataset composition
-    dataset_composition = dataset["label"].value_counts()
-    print(f"Dataset composition: {dataset_composition}")
+    print(f"Train dataset composition: {dataset['train']['label'].value_counts()}")
+    print(f"Test dataset composition: {dataset['test']['label'].value_counts()}")
 
     train_ds, test_ds = dataset["train"], dataset["test"]
 
