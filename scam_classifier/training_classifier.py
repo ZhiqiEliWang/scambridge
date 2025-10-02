@@ -91,7 +91,6 @@ class ScamClassifier(torch.nn.Module):
         base_model_args = {
             "input_ids": input_ids,
             "attention_mask": attention_mask,
-            "labels": labels,
             "output_attentions": True,
             "return_dict": return_dict,
         }
