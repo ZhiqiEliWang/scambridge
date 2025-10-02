@@ -13,7 +13,7 @@ wandb_project: "scam-classifier-training"
 # Data configuration
 dataset:
   train_ratio: 0.8
-  max_length: 1024
+  max_length: 512
   names:
     - "scamdigger"
     - "sms spam collection UCI"

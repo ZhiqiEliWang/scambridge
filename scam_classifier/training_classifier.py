@@ -556,8 +556,9 @@ def main(cfg: DictConfig):
 
     # Tokenize datasets
     print("Tokenizing datasets...")
+    max_length = min(cfg.dataset.max_length, model.config.max_position_embeddings)
     tokenized_train = train_ds.map(
-        lambda x: tokenize_function_with_feature_score(x, tokenizer, text_key="text", max_length=cfg.dataset.max_length),
+        lambda x: tokenize_function_with_feature_score(x, tokenizer, text_key="text", max_length=max_length),
         batched=True,
         remove_columns=['text', 'sentences', 'feature_scores'],
     )
@@ -565,7 +566,7 @@ def main(cfg: DictConfig):
     tokenized_train = tokenized_train.rename_column('label', 'labels')
     
     tokenized_val = test_ds.map(
-        lambda x: tokenize_function_with_feature_score(x, tokenizer, text_key="text", max_length=cfg.dataset.max_length),
+        lambda x: tokenize_function_with_feature_score(x, tokenizer, text_key="text", max_length=max_length),
         batched=True,
         remove_columns=['text', 'sentences', 'feature_scores']
     )
