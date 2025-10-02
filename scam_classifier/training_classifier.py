@@ -560,12 +560,16 @@ def main(cfg: DictConfig):
         batched=True,
         remove_columns=['text', 'sentences', 'feature_scores'],
     )
+    # Rename 'label' to 'labels' for HuggingFace Trainer compatibility
+    tokenized_train = tokenized_train.rename_column('label', 'labels')
     
     tokenized_val = test_ds.map(
         lambda x: tokenize_function_with_feature_score(x, tokenizer, text_key="text", max_length=cfg.dataset.max_length),
         batched=True,
         remove_columns=['text', 'sentences', 'feature_scores']
     )
+    # Rename 'label' to 'labels' for HuggingFace Trainer compatibility
+    tokenized_val = tokenized_val.rename_column('label', 'labels')
     
     # Custom data collator
     data_collator = DataCollatorWithPaddingAndFeatureScore(
