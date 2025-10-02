@@ -139,7 +139,7 @@ def extract_to_jsonl(csv_file_path, jsonl_file_path, format_type='simple'):
     print(f"✓ Clean JSONL saved to: {jsonl_file_path}")
     return True
 
-@hydra.main(config_path="config", config_name="config")
+@hydra.main(config_path="../config/exp_utility_scripts", config_name="config")
 def main(cfg: DictConfig):
     # Validate input CSV file
     csv_path = Path(cfg.input_csv)

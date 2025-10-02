@@ -1,0 +1,109 @@
+# this script contains the function to extract rationale for each message
+
+from feature_extractor.extractors import ZeroShotClassifier
+from typing import List
+from datasets import Dataset, DatasetDict
+import numpy as np
+from llm_query.utils import mkdir_p
+from typing import Union
+
+
+def score_aggregation(scores: List[float], c=9) -> float:
+    """
+    Aggregate the scores using tanh(c*sum(scores))
+
+    default c is 9, so when scores one score = 1 and the 
+    other scores = 0, the aggregated score ~ 0.76.
+    We recommend using c = number of features.
+    """
+    return np.tanh(c*sum(scores))
+
+
+def annotate_rationale(model: str, 
+                       dataset: Union[Dataset, DatasetDict], 
+                       features: List[str],
+                       save_dir: str
+                       ) -> Union[Dataset, DatasetDict]:
+    """
+    Annotate the rationale for each message using ZeroShotClassifier
+
+    Args:
+        model (str): The zero shot classifier model name
+        dataset (Union[Dataset, DatasetDict]): The dataset to annotate (can have train/test splits)
+        features (List[str]): The features to annotate
+        annotated_ds_dir (str): Directory to save annotated dataset
+
+    Returns:
+        Union[Dataset, DatasetDict]: The annotated dataset
+    """
+    from datasets import DatasetDict
+    
+    mkdir_p(save_dir)
+    extractor = ZeroShotClassifier(model)
+    
+    # Check if dataset has splits (is a DatasetDict)
+    if isinstance(dataset, DatasetDict):
+        # Process each split separately
+        annotated_splits = {}
+        for split_name, split_dataset in dataset.items():
+            print(f"Annotating {split_name} split...")
+            annotated_splits[split_name] = _annotate_single_dataset(
+                extractor, split_dataset, features
+            )
+        
+        # Create new DatasetDict
+        new_ds = DatasetDict(annotated_splits)
+    else:
+        # Process single dataset
+        new_ds = _annotate_single_dataset(extractor, dataset, features)
+    
+    # Save to disk
+    new_ds.save_to_disk(save_dir)
+    return new_ds
+
+
+def _annotate_single_dataset(extractor: ZeroShotClassifier, 
+                             dataset: Dataset, 
+                             features: List[str]) -> Dataset:
+    """
+    Helper function to annotate a single dataset (without splits)
+    
+    Args:
+        extractor: ZeroShotClassifier instance
+        dataset: Single Dataset object
+        features: List of features to extract
+        
+    Returns:
+        Dataset: Annotated dataset with sentences and pt_scores
+    """
+    messages = dataset["text"]
+
+    print(f"Extracting features for {len(messages)} messages")
+    
+    rationales = extractor.extract_features_batched(
+        messages, 
+        features,
+        sentence_partition=True,
+        batch_size=32,
+    )
+    
+    # Build lists for new columns
+    all_sentences = []
+    all_scores = []
+    
+    for rationale in rationales:
+        sentences = []
+        scores = []
+        for sentence, score in rationale:  # each message is split into sentences
+            sentences.append(sentence)  # each sentence in the message
+            scores.append(score_aggregation(score, len(score)))  # aggregated scores
+        all_sentences.append(sentences)
+        all_scores.append(scores)
+    
+    # Add new columns to dataset
+    new_ds = dataset.add_column("sentences", all_sentences)
+    new_ds = new_ds.add_column("pt_scores", all_scores)
+
+
+    return new_ds
+

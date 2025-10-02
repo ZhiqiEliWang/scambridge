@@ -60,7 +60,7 @@ def replace_response_with_messages(input_file, output_file=None):
         return False
 
 
-@hydra.main(config_path="config", config_name="config")
+@hydra.main(config_path="../config/exp_utility_scripts", config_name="config")
 def main(cfg: DictConfig):
     success = replace_response_with_messages(cfg.input_file, cfg.output)
     sys.exit(0 if success else 1)

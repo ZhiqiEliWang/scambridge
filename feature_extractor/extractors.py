@@ -7,7 +7,7 @@ import re
 import hydra
 from omegaconf import DictConfig
 from nltk.tokenize.punkt import PunktSentenceTokenizer
-
+from tqdm import tqdm
 
 def load_embedding_model(model_name):
     if "Qwen3" in model_name:
@@ -41,6 +41,8 @@ def load_classifier_model(model_name):
             model=model_name, 
             hypothesis_template="This message uses {}.",
             # ^ default hypothesis_template is "This example is {}."
+            truncation=True,  # Enable truncation
+            max_length=512
         )
     else:
         raise ValueError(f"Unknown model name: {model_name}")
@@ -146,7 +148,7 @@ class ZeroShotClassifier(Extractor):
                          features_name:List[str], 
                          aggregation=None, 
                          chunk_size=0,
-                         overlap_size=12,
+                         overlap_size=0,
                          feature_description_mapping=None,
                          sentence_partition=False,
                          verbose=False,
@@ -224,9 +226,148 @@ class ZeroShotClassifier(Extractor):
                         raise ValueError(f"Unknown aggregation method: {aggregation}")
 
         return ret
+    
+    def extract_features_batched(self, 
+                                texts: List[str],
+                                features_name: List[str], 
+                                aggregation=None, 
+                                chunk_size=0,
+                                overlap_size=0,
+                                feature_description_mapping=None,
+                                sentence_partition=True,
+                                batch_size=8,
+                                verbose=False,
+                                ) -> List[List[float]] | List[List[Tuple[str, List[float]]]]:
+        """
+        Extract features from multiple texts in batches for improved performance.
+
+        Args:
+            texts: List of input texts to extract features from
+            features_name: The list of candidate labels to classify
+            aggregation: The aggregation method to use ("max" or "mean"), or None to return all scores
+            chunk_size: The chunk size to use for text splitting
+            overlap_size: The overlap size between chunks
+            feature_description_mapping: A mapping of feature names to their descriptions
+            sentence_partition: Whether to partition the text into sentences
+            batch_size: Number of text segments to process in parallel
+            verbose: Whether to print verbose output
+
+        Returns:
+            A list of results, one per input text:
+            - If aggregation is specified: List[List[float]] - scores for each text
+            - If aggregation is None: List[List[Tuple[str, List[float]]]] - (segment, scores) for each text
+        """
+        
+        if sentence_partition is not False and chunk_size > 0:
+            raise ValueError("Cannot use both sentence_partition and chunk_size at the same time.")
+
+        if feature_description_mapping is not None:
+            features = [feature_description_mapping[f] for f in features_name]
+        else:
+            features = features_name
+
+        # Prepare all text segments with their source text index
+        all_segments = []
+        segment_to_text_idx = []
+        text_segment_counts = []
+        
+        for text_idx, text in enumerate(texts):
+            if chunk_size > 0:
+                step_size = max(1, chunk_size - overlap_size)
+                text_list = [text[i:i+chunk_size] for i in range(0, len(text), step_size)]
+            elif sentence_partition:
+                if self.sentence_tokenizer is None:
+                    print("Initializing sentence tokenizer to partition text into sentences.")
+                    self.sentence_tokenizer = PunktSentenceTokenizer()
+                text_list = partition_into_sentences(text, self.sentence_tokenizer)
+            else:
+                text_list = [text]
+            
+            text_segment_counts.append(len(text_list))
+            all_segments.extend(text_list)
+            segment_to_text_idx.extend([text_idx] * len(text_list))
+            
+            if verbose:
+                print(f"Text {text_idx} partitioned into {len(text_list)} {'sentences' if sentence_partition else 'chunks'}.")
+
+        # Process segments in batches
+        all_scores = []
+        for i in tqdm(range(0, len(all_segments), batch_size), desc="Extracting features (batched)"):
+            batch = all_segments[i:i+batch_size]
+            
+            # Process batch - model always receives a list and returns list of dicts
+            batch_results = self.model(batch, candidate_labels=features, multi_label=True)
+            
+            for segment_text, result in zip(batch, batch_results):
+                # Store as dict for easier lookup, preserving original behavior
+                scores_dict = {}
+                for lbl, sc in zip(result['labels'], result['scores']):
+                    scores_dict[lbl] = sc
+                all_scores.append(scores_dict)
+                
+                if verbose:
+                    print(f"\n{'Text chunk' if not sentence_partition else 'Sentence'}: {segment_text}")
+                    if result['labels']:
+                        max_label_len = max(len(lbl) for lbl in result['labels'])
+                        for feature in features:
+                            # Match original: use features.index() to get score
+                            idx = features.index(feature) if feature in result['labels'] else -1
+                            if idx >= 0 and idx < len(result['scores']):
+                                print(f"  {feature:<{max_label_len}} : {result['scores'][idx]:.4f}")
+
+        # Reorganize scores by original text
+        results = []
+        segment_idx = 0
+        
+        for text_idx, num_segments in enumerate(text_segment_counts):
+            # Initialize scores dict like original
+            text_scores = {label: [] for label in features}
+            text_segments = []
+            
+            for _ in range(num_segments):
+                score_dict = all_scores[segment_idx]
+                text_segments.append(all_segments[segment_idx])
+                
+                for lbl, sc in score_dict.items():
+                    if lbl in text_scores:
+                        text_scores[lbl].append(sc)
+                
+                segment_idx += 1
+            
+            # Generate output for this text
+            if aggregation is None:
+                # Return all scores for each segment
+                text_result = []
+                for i, s in enumerate(text_segments):
+                    sent_scores = []
+                    for lbl in features:
+                        if text_scores[lbl]:
+                            sent_scores.append(text_scores[lbl][i])
+                        else:
+                            raise ValueError(f"No scores found for label {lbl} for text: {s}")
+                    text_result.append((s, sent_scores))
+                results.append(text_result)
+            else:
+                # Aggregate scores
+                text_result = []
+                for lbl in features:
+                    if text_scores[lbl]:
+                        if aggregation == "max":
+                            text_result.append(float(max(text_scores[lbl])))
+                        elif aggregation == "mean":
+                            text_result.append(float(sum(text_scores[lbl]) / len(text_scores[lbl])))
+                        else:
+                            raise ValueError(f"Unknown aggregation method: {aggregation}")
+                    else:
+                        raise ValueError(f"No scores found for label {lbl}")
+                    
+                results.append(text_result)
+        
+        return results
 
 
-@hydra.main(config_path="config", config_name="config")
+
+@hydra.main(config_path="../config/feature_extractor_exp", config_name="config", version_base=None)
 def demo(cfg: DictConfig):
     # Given a message, iterate through all sentence and print the pt scores for each sentence
     text = cfg.text

@@ -45,7 +45,7 @@ def apply_template(markers, messages, binary):
     return template
 
 
-@hydra.main(config_path="config", config_name="config")
+@hydra.main(config_path="../config/llm_query", config_name="config")
 def main(cfg: DictConfig):
     markers = load_markers(cfg.markers_file)
     # --- handling 2 types of dataset (csv as external dataset (no id), and jsonl as our dataset)

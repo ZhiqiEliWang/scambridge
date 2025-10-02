@@ -224,7 +224,7 @@ def gt_llm_annotation_comparison(traits_gt_vs_score_df, traits, output_dir):
     plt.close()
 
 
-@hydra.main(config_path="config", config_name="config")
+@hydra.main(config_path="../config/analysis_scripts", config_name="config")
 def main(cfg: DictConfig):
     scam_digger_df, traits = read_scam_digger(cfg.scam_digger_binary_annotation_dir, cfg.scam_digger_score_annotation_dir)
     mkdir_p(cfg.output_dir + "/scam_digger")

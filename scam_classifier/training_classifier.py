@@ -1,0 +1,649 @@
+from transformers.modeling_outputs import SequenceClassifierOutput
+from transformers import AutoModelForSequenceClassification, AutoConfig, AutoTokenizer
+from transformers import Trainer, TrainingArguments
+import torch
+from datasets import load_from_disk
+import os
+import numpy as np
+import hydra
+from hydra.utils import to_absolute_path
+from omegaconf import DictConfig, OmegaConf
+import torch.nn as nn
+from torch.nn import CrossEntropyLoss
+from typing import Any, Optional, Union, Literal
+from dataclasses import dataclass
+import wandb
+import tempfile
+
+from scam_classifier.extract_rationale import annotate_rationale
+from data.dataset import load_hf_dataset
+
+# all supported attribution types
+ATT_TYPE = Literal["top_layer_attn"]
+
+class CustomClassificationHead(nn.Module):
+    """Head for sentence-level classification tasks."""
+
+    def __init__(self, config):
+        super().__init__()
+        if config.hidden_size is None:
+            if config.hidden_dim is not None:
+                config.hidden_size = config.hidden_dim
+            else:
+                raise ValueError("hidden_size or hidden_dim must be provided by the model config")
+
+        self.dense = nn.Linear(config.hidden_size, config.hidden_size)
+        self.activation = nn.Tanh()
+        self.out_proj = nn.Linear(config.hidden_size, config.num_labels)
+
+    def forward(self, features, **kwargs):
+        x = features[:, 0, :]  # take <s> token (equiv. to [CLS])
+        x = self.dense(x)
+        x = self.activation(x)
+        x = self.out_proj(x)
+        return x
+
+
+
+class ScamClassifier(torch.nn.Module):
+    def __init__(self, model_name_or_path, attribution_type, num_labels=2, lambda_er=1.0):
+        super().__init__()
+
+        # Store config for Trainer compatibility
+        self.config = AutoConfig.from_pretrained(
+            model_name_or_path,
+            output_hidden_states=True,
+            output_attentions=True,
+            num_labels=num_labels,
+            classifier_dropout=0.0,
+        )
+        
+        # Load the pre-trained model
+        self.base_model = AutoModelForSequenceClassification.from_pretrained(
+            model_name_or_path,
+            num_labels=num_labels,
+            output_attentions=True,
+            output_hidden_states=True
+        )
+
+        if attribution_type not in ATT_TYPE:
+            raise ValueError(f"Invalid attribution type: {attribution_type}")
+        
+        self.attribution_type = attribution_type
+
+
+        self.classifier = CustomClassificationHead(self.config)
+
+        self.config.lambda_er = lambda_er
+        
+        self.lambda_er = lambda_er
+        self.num_labels = num_labels
+
+        
+    def forward(
+        self,
+        input_ids=None,
+        attention_mask=None,
+        token_type_ids=None,
+        labels=None,
+        feature_score=None,
+        return_dict=True,
+        **kwargs
+    ):
+        # Forward through base model
+        outputs = self.base_model(
+            input_ids=input_ids,
+            attention_mask=attention_mask,
+            token_type_ids=token_type_ids,
+            labels=labels,
+            output_attentions=True,
+            return_dict=return_dict,
+            **kwargs
+        )
+        
+        sequence_output = outputs[0]
+        logits = self.classifier(sequence_output)
+        
+        task_loss = None
+
+        if labels is not None:
+            loss_fct = CrossEntropyLoss()
+            task_loss = loss_fct(logits.view(-1, self.num_labels), labels.view(-1))
+            
+        if task_loss is not None and feature_score is not None and self.lambda_er > 0:
+            # Compute ER loss
+            attention_weights = outputs.attentions
+            if self.attribution_type == "top_layer_attn":
+                attribution = self.aggregate_attention(
+                    attention_weights, attention_mask, top_layer_only=True
+                )
+            else:
+                raise ValueError(f"Invalid attribution type: {self.attribution_type}")
+            
+            er_loss = self.compute_er_loss(
+                attribution, feature_score, attention_mask
+            )
+            
+            # Store individual losses for logging
+            self.last_task_loss = task_loss.item()
+            self.last_er_loss = er_loss.item()
+            
+            # Combine losses
+            total_loss = task_loss + self.lambda_er * er_loss
+            
+            # Return with updated loss
+            if return_dict:
+                return SequenceClassifierOutput(
+                    loss=total_loss,
+                    logits=logits,
+                    hidden_states=outputs.hidden_states,
+                    attentions=outputs.attentions
+                )
+            else:
+                return (total_loss, logits)
+            
+        # when lambda_er is 0, only return task loss
+        
+        if not return_dict:
+            output = (logits,) + outputs[2:]
+            return ((task_loss,) + output) if task_loss is not None else output
+
+        return SequenceClassifierOutput(
+            loss=task_loss,
+            logits=logits,
+            hidden_states=outputs.hidden_states,
+            attentions=outputs.attentions,
+        )
+    
+    def aggregate_attention(self, attentions, attention_mask, top_layer_only=True):
+        """Aggregate attention across layers and heads."""
+        # Average over all layers and heads
+        # attentions: list of tensors (batch_size, num_heads, seq_len, seq_len)
+        stacked = torch.stack(attentions, dim=0)  # (num_layers, batch, heads, seq, seq)
+        
+        # Average over layers and heads
+        if top_layer_only:
+            avg_attention = stacked[-1].mean(dim=1)  # (batch, seq_len, seq_len)
+        else: # average over all layers 
+            avg_attention = stacked.mean(dim=(0, 2))  # (batch, seq_len, seq_len)
+        
+        # Get attention from [CLS] token (index 0) to all other tokens
+        cls_attention = avg_attention[:, 0, :]  # (batch, seq_len)
+        
+        # Mask out padding tokens
+        cls_attention = cls_attention * attention_mask.float()
+        
+        return cls_attention
+
+    
+    def compute_er_loss(self, model_attention, rationales, attention_mask):
+        """Compute KL divergence between model attention and rationales."""
+        # Ensure rationales is float
+        rationales = rationales.float()
+        
+        # Mask out padding tokens
+        model_attention = model_attention * attention_mask.float()
+        rationales = rationales * attention_mask.float()
+        
+        # Add small epsilon for numerical stability
+        eps = 1e-8
+        
+        # Normalize to probability distributions (only over valid tokens)
+        model_probs = model_attention / (model_attention.sum(dim=-1, keepdim=True) + eps)
+        probs = rationales / (rationales.sum(dim=-1, keepdim=True) + eps)
+        
+        # Compute KL divergence
+        # KL(P||Q) = sum(P * log(P/Q))
+        kl_div = probs * torch.log((probs + eps) / (model_probs + eps))
+        
+        # Only compute over valid tokens
+        kl_div = kl_div * attention_mask.float()
+        
+        # Average over batch
+        return kl_div.sum() / attention_mask.float().sum()
+    
+    # Make it compatible with Trainer's save/load
+    def save_pretrained(self, save_directory):
+        """Save the model."""
+        os.makedirs(save_directory, exist_ok=True)
+        # Save the base model
+        self.base_model.save_pretrained(save_directory)
+        # Save the custom classifier head
+        torch.save(self.classifier.state_dict(), os.path.join(save_directory, "classifier.pt"))
+        # Save custom config
+        self.config.save_pretrained(save_directory)
+        
+    @classmethod
+    def from_pretrained(cls, save_directory, **kwargs):
+        """Load the model."""
+        config = AutoConfig.from_pretrained(save_directory)
+        lambda_er = kwargs.get('lambda_er', getattr(config, 'lambda_er', 1.0))
+        
+        # This is a bit of a workaround to call __init__ with the right signature
+        # while loading parts of the model from files.
+        attribution_type = kwargs.get('attribution_type', getattr(config, 'attribution_type', 'top_layer_attn'))
+        model = cls(save_directory, attribution_type=attribution_type, num_labels=config.num_labels, lambda_er=lambda_er)
+
+        # Load the custom classifier head's state dict
+        classifier_path = os.path.join(save_directory, "classifier.pt")
+        if os.path.exists(classifier_path):
+            model.classifier.load_state_dict(torch.load(classifier_path))
+
+        return model
+    
+    # Trainer compatibility methods
+    @property
+    def device(self):
+        """Get model device for Trainer."""
+        return next(self.parameters()).device
+    
+    def resize_token_embeddings(self, new_num_tokens):
+        """Resize token embeddings for Trainer."""
+        return self.base_model.resize_token_embeddings(new_num_tokens)
+    
+    def get_input_embeddings(self):
+        """Get input embeddings for Trainer."""
+        return self.base_model.get_input_embeddings()
+    
+    def set_input_embeddings(self, value):
+        """Set input embeddings for Trainer."""
+        self.base_model.set_input_embeddings(value)
+
+
+class ERTrainer(Trainer):
+    def compute_loss(self, model, inputs, return_outputs=False):
+        """
+        Compute loss with proper handling of feature_score / rationale
+        """
+        labels = inputs.pop("labels", None)
+        # Forward pass
+        outputs = model(**inputs, labels=labels)
+        
+        loss = outputs.loss if hasattr(outputs, 'loss') else outputs[0]
+        
+        # Log individual losses if available
+        if hasattr(model, 'last_task_loss') and hasattr(model, 'last_er_loss'):
+            self.log({
+                "train/task_loss": model.last_task_loss,
+                "train/er_loss": model.last_er_loss,
+                "train/total_loss": loss.item(),
+                "train/lambda_er": model.lambda_er
+            })
+        
+        return (loss, outputs) if return_outputs else loss
+    
+    def prediction_step(self, model, inputs, prediction_loss_only, ignore_keys=None):
+        """
+        Prediction step that handles feature_score / rationale gracefully
+        """
+        # Remove human_rationales for evaluation if not needed
+        inputs = {k: v for k, v in inputs.items() if k != "feature_score"}
+        
+        return super().prediction_step(
+            model, inputs, prediction_loss_only, ignore_keys
+        )
+    
+    def log(self, logs):
+        """
+        Override log method to add wandb logging
+        """
+        super().log(logs)
+        
+        # Log to wandb if available
+        if wandb.run is not None:
+            wandb.log(logs)
+    
+@dataclass
+class DataCollatorWithPaddingAndFeatureScore:
+    tokenizer: Any
+    padding: Union[bool, str] = True
+    max_length: Optional[int] = None
+    pad_to_multiple_of: Optional[int] = None
+    
+    def __call__(self, features):
+        # Separate feature_score before padding
+        feature_score = None
+        if "feature_score" in features[0]:
+            feature_score = [f.pop("feature_score") for f in features]
+        
+        # Use default data collator for standard features
+        batch = self.tokenizer.pad(
+            features,
+            padding=self.padding,
+            max_length=self.max_length,
+            pad_to_multiple_of=self.pad_to_multiple_of,
+            return_tensors="pt"
+        )
+        
+        # Add padded feature_score back
+        if feature_score is not None:
+            max_len = batch["input_ids"].shape[1]
+            padded_feature_score = []
+            
+            for feature_score in feature_score:
+                if feature_score is not None:
+                    # Pad or truncate rationale to match input length
+                    if len(feature_score) < max_len:
+                        padded = feature_score + [0] * (max_len - len(feature_score))
+                    else:
+                        padded = feature_score[:max_len]
+                    padded_feature_score.append(padded)
+                else:
+                    # If no rationale, use zeros
+                    padded_feature_score.append([0] * max_len)
+            
+            batch["feature_score"] = torch.tensor(padded_feature_score, dtype=torch.float32)
+        
+        return batch
+    
+
+def tokenize_function_with_feature_score(examples, tokenizer, text_key="text", max_length=512):
+    """
+    Tokenize the full message and create token-level rationales from sentence-level PT scores.
+    
+    Args:
+        examples: Batch of examples with '<text_key>', 'sentences', and 'pt_scores'
+        tokenizer: HuggingFace tokenizer
+        text_key: Key for the text column in the examples
+        max_length: Maximum sequence length
+        
+    Returns:
+        Dictionary with tokenized inputs and feature_score
+    """
+    # Tokenize the full messages
+    tokenized = tokenizer(
+        examples[text_key],
+        truncation=True,
+        padding=False,  # Dynamic padding in data collator
+        max_length=max_length,
+        add_special_tokens=True
+    )
+    # assert [CLS] and [SEP] are present
+    # TODO: remove this after debugging
+    assert tokenized['input_ids'][0][0] == tokenizer.cls_token_id
+    assert tokenized['input_ids'][0][-1] == tokenizer.sep_token_id
+    
+    all_token_level_feature_scores = [] # 
+    # Create token-level feature_score for each example
+    for i, (full_text, sentences, feature_scores) in enumerate(
+        zip(examples[text_key], examples['sentences'], examples['feature_scores'])
+    ):
+        # Get the tokenized sequence for this example
+        input_ids = tokenized['input_ids'][i]
+        seq_length = len(input_ids)
+        
+        # Initialize feature_score vector (same length as tokens)
+        token_level_feature_scores = [0.0] * seq_length
+        
+        # Tokenize the full text to get offsets
+        full_encoding = tokenizer(
+            full_text,
+            truncation=True,
+            max_length=max_length,
+            return_offsets_mapping=True
+        )
+        
+        offset_mapping = full_encoding['offset_mapping']
+        
+        # For each sentence, find which tokens it corresponds to
+        char_position = 0
+        for sentence, s in zip(sentences, token_level_feature_scores):
+            # Find where this sentence starts in the full text
+            sentence_start = full_text.find(sentence, char_position)
+            
+            if sentence_start == -1:
+                # Sentence not found (edge case), skip
+                continue
+                
+            sentence_end = sentence_start + len(sentence)
+            char_position = sentence_end  # Update for next search
+            
+            # Assign the feature_score to all tokens that overlap with this sentence
+            for token_idx, (start, end) in enumerate(offset_mapping):
+                if start is None or end is None:
+                    # Special token ([CLS], [SEP], [PAD])
+                    continue
+                    
+                # Check if token overlaps with sentence
+                if start < sentence_end and end > sentence_start:
+                    token_level_feature_scores[token_idx] = s
+
+        all_token_level_feature_scores.append(token_level_feature_scores)
+    
+    # Add feature_score to the output
+    tokenized['feature_score'] = all_token_level_feature_scores
+    
+    return tokenized
+
+
+def compute_metrics(eval_pred):
+    """Compute evaluation metrics."""
+    from sklearn.metrics import accuracy_score, precision_recall_fscore_support, confusion_matrix
+    
+    predictions = np.argmax(eval_pred.predictions, axis=1)
+    labels = eval_pred.label_ids
+    
+    accuracy = accuracy_score(labels, predictions)
+    precision, recall, f1, _ = precision_recall_fscore_support(
+        labels, predictions, average='weighted', zero_division=0
+    )
+    
+    # Compute per-class metrics
+    precision_per_class, recall_per_class, f1_per_class, _ = precision_recall_fscore_support(
+        labels, predictions, average=None, zero_division=0
+    )
+    
+    # Log confusion matrix to wandb
+    if wandb.run is not None:
+        cm = confusion_matrix(labels, predictions)
+        wandb.log({
+            "eval/confusion_matrix": wandb.plot.confusion_matrix(
+                probs=None,
+                y_true=labels,
+                preds=predictions,
+                class_names=["ham", "scam"]
+            )
+        })
+    
+    metrics = {
+        'eval/accuracy': accuracy,
+        'eval/precision': precision,
+        'eval/recall': recall,
+        'eval/f1': f1,
+        'eval/precision_ham': precision_per_class[0] if len(precision_per_class) > 0 else 0.0,
+        'eval/recall_ham': recall_per_class[0] if len(recall_per_class) > 0 else 0.0,
+        'eval/f1_ham': f1_per_class[0] if len(f1_per_class) > 0 else 0.0,
+        'eval/precision_scam': precision_per_class[1] if len(precision_per_class) > 1 else 0.0,
+        'eval/recall_scam': recall_per_class[1] if len(recall_per_class) > 1 else 0.0,
+        'eval/f1_scam': f1_per_class[1] if len(f1_per_class) > 1 else 0.0,
+    }
+    
+    return metrics
+
+
+@hydra.main(config_path="../config/scam_classifier", config_name="default", version_base=None)
+def main(cfg: DictConfig):
+    # Set seeds
+    torch.manual_seed(cfg.seed)
+    np.random.seed(cfg.seed)
+    
+    # Initialize wandb if enabled
+    if cfg.use_wandb:
+        wandb.init(
+            project=cfg.wandb_project,
+            config=cfg,
+            name=f"scam_classifier_{cfg.model.name}_{cfg.model.lambda_er}",
+            tags=["scam-classifier", "er-loss", cfg.model.attribution_type]
+        )
+        
+        # Log the Hydra config file as an artifact
+        config_artifact = wandb.Artifact(
+            name=f"hydra_config_{cfg.model.name}_{cfg.model.lambda_er}",
+            type="config",
+            description="Hydra configuration file used for training"
+        )
+        
+        # Create a temporary file with the resolved config
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.yaml', delete=False) as tmp_file:
+            # Convert OmegaConf to YAML string and write to temp file
+            config_yaml = OmegaConf.to_yaml(cfg)
+            tmp_file.write(config_yaml)
+            tmp_file_path = tmp_file.name
+        
+        # Add the config file to the artifact
+        config_artifact.add_file(tmp_file_path, "hydra_config.yaml")
+        
+        # Also try to add the original config file if it exists
+        original_config_path = "config/scam_classifier/default.yaml"
+        if os.path.exists(original_config_path):
+            config_artifact.add_file(original_config_path, "original_config.yaml")
+        
+        wandb.log_artifact(config_artifact)
+        
+        # Clean up the temporary file
+        os.unlink(tmp_file_path)
+    
+    # ------------------- Annotate dataset with rationales -------------------
+    if not os.path.exists(cfg.feature_extractor.annotated_ds_dir):
+        print("Annotating dataset with rationales...")
+        datasets = cfg.dataset.names
+        # load the data mixture with pre-split
+        dataset = load_hf_dataset(datasets, cfg.dataset.train_ratio, cfg.seed)
+        annotate_rationale(model=cfg.feature_extractor.model_name, 
+                        dataset=dataset, 
+                        features=cfg.features, 
+                        save_dir=cfg.feature_extractor.annotated_ds_dir
+                        )
+        
+
+
+    dataset = load_from_disk(cfg.feature_extractor.annotated_ds_dir)
+    print("Dataset loaded successfully")
+
+    # dataset composition
+    dataset_composition = dataset["label"].value_counts()
+    print(f"Dataset composition: {dataset_composition}")
+
+    train_ds, test_ds = dataset["train"], dataset["test"]
+
+    # dataset structure: {message, label, sentences, pt_scores}
+    # message: str
+    # label: int
+    # sentences: List[str] # list of sentences in the message
+    # pt_scores: List[float] # pt score for each sentence, aggregated scores
+
+    # ------------------- Tokenize datasets & init model -------------------
+
+    # Load tokenizer
+    tokenizer = AutoTokenizer.from_pretrained(cfg.model.name)
+    
+    # Initialize model with ER loss
+    print(f"Loading model with ER loss: {cfg.model.name}")
+    model = ScamClassifier(
+        model_name_or_path=cfg.model.name,
+        attribution_type=cfg.model.attribution_type,
+        num_labels=cfg.model.num_labels,
+        lambda_er=cfg.model.lambda_er
+    )
+
+
+    # Tokenize datasets
+    print("Tokenizing datasets...")
+    tokenized_train = train_ds.map(
+        lambda x: tokenize_function_with_feature_score(x, tokenizer, text_key="text", max_length=cfg.dataset.max_length),
+        batched=True,
+        remove_columns=['text', 'sentences', 'feature_scores'],
+    )
+    
+    tokenized_val = test_ds.map(
+        lambda x: tokenize_function_with_feature_score(x, tokenizer, text_key="text", max_length=cfg.dataset.max_length),
+        batched=True,
+        remove_columns=['text', 'sentences', 'feature_scores']
+    )
+    
+    # Custom data collator
+    data_collator = DataCollatorWithPaddingAndFeatureScore(
+        tokenizer=tokenizer,
+        padding=True
+    )
+
+    # ------------------- Training -------------------
+    
+    # Training arguments
+    training_args = TrainingArguments(
+        output_dir=cfg.training.output_path,
+        num_train_epochs=cfg.training.num_train_epochs,
+        per_device_train_batch_size=cfg.training.per_device_train_batch_size,
+        per_device_eval_batch_size=cfg.training.per_device_eval_batch_size,
+        gradient_accumulation_steps=cfg.training.gradient_accumulation_steps,
+        warmup_ratio=cfg.training.warmup_ratio,
+        learning_rate=cfg.training.learning_rate,
+        logging_dir=f"{cfg.training.output_path}/logs",
+        logging_steps=cfg.training.logging_steps,
+        eval_strategy=cfg.training.eval_strategy,
+        save_strategy=cfg.training.save_strategy,
+        save_total_limit=cfg.training.save_total_limit,
+        metric_for_best_model=cfg.training.metric_for_best_model,
+        greater_is_better=cfg.training.greater_is_better,
+        seed=cfg.seed,
+        fp16=cfg.training.fp16,
+        dataloader_num_workers=cfg.training.dataloader_num_workers,
+        remove_unused_columns=False,
+        label_names=["labels"],
+        report_to=["wandb"] if cfg.use_wandb else "none",
+    )
+    
+    # Initialize custom trainer
+    trainer = ERTrainer(
+        model=model,
+        args=training_args,
+        train_dataset=tokenized_train,
+        eval_dataset=tokenized_val,
+        tokenizer=tokenizer,
+        data_collator=data_collator,
+        compute_metrics=compute_metrics
+    )
+    
+    # Train
+    print("Starting training...")
+    trainer.train()
+    
+    # Save final model
+    print(f"Saving model to {cfg.training.output_path}")
+    trainer.save_model(cfg.training.output_path)
+    tokenizer.save_pretrained(cfg.training.output_path)
+    
+    # Log model artifacts to wandb
+    if cfg.use_wandb:
+        # Log the final model as an artifact
+        model_artifact = wandb.Artifact(
+            name=f"scam_classifier_model_{cfg.model.name}_{cfg.model.lambda_er}",
+            type="model",
+            description=f"Scam classifier with ER loss (lambda_er={cfg.model.lambda_er})"
+        )
+        model_artifact.add_dir(cfg.training.output_path)
+        wandb.log_artifact(model_artifact)
+        
+        # Log training configuration
+        wandb.config.update({
+            "final_model_path": cfg.training.output_path,
+            "model_architecture": cfg.model.name,
+            "attribution_type": cfg.model.attribution_type,
+            "lambda_er": cfg.model.lambda_er,
+            "num_labels": cfg.model.num_labels,
+            "training_epochs": cfg.training.num_train_epochs,
+            "learning_rate": cfg.training.learning_rate,
+            "batch_size": cfg.training.per_device_train_batch_size,
+            "max_length": cfg.dataset.max_length,
+            "datasets": cfg.dataset.names,
+            "hydra_config_resolved": OmegaConf.to_yaml(cfg)
+        })
+        
+        # Finish wandb run
+        wandb.finish()
+    
+    print("Training completed!")
+
+
+if __name__ == "__main__":
+    main()

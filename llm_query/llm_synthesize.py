@@ -124,7 +124,7 @@ def generate_with_llm(scenario, llm_interface, scam: bool, verbose=False):
     return response
 
 
-@hydra.main(config_path="config", config_name="config")
+@hydra.main(config_path="../config/llm_query", config_name="config")
 def main(cfg: DictConfig):
     scam_markers = load_markers(cfg.scam_markers_file)
     non_scam_markers = load_markers(cfg.non_scam_markers_file)

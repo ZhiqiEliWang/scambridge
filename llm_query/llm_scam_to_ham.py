@@ -75,7 +75,7 @@ def generate_with_llm(message, llm_interface, verbose=False):
     return response
 
 
-@hydra.main(config_path="config", config_name="config")
+@hydra.main(config_path="../config/llm_query", config_name="config")
 def main(cfg: DictConfig):
     # seed
     random.seed(cfg.seed)

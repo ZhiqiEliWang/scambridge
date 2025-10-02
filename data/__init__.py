@@ -1,0 +1,42 @@
+DATASETS = {
+    # scam digger (https://github.com/Betawolf/scamdiggerprofiles)
+    "scamdigger": {
+        "path": "data/real_world_data/scamdigger_scams_messages.csv",
+        "type": "HUMAN_DATASETS",
+        "composition": "scam_only"
+    },
+    # psyscam (https://arxiv.org/abs/2505.15017)
+    "psyscam": {
+        "path": "data/hybrid_data/psy_scam_d2.jsonl",
+        "type": "HUMAN_DATASETS",
+        "composition": "scam_only"
+    },
+    # SMS spam collection UCI (https://archive.ics.uci.edu/dataset/228/sms+spam+collection)
+    "sms spam collection UCI": {
+        "path": "data/real_world_data/SMSSpamCollection.csv",
+        "type": "HUMAN_DATASETS",
+        "composition": "scam_ham"
+    },
+    "smishtank": {
+        "path": "data/real_world_data/smishtank.csv",
+        "type": "HUMAN_DATASETS",
+        "composition": "scam_only"
+    },
+    "psyscam_hybrid": {
+        "path": "data/hybrid_data/psy_scam_hybrid.jsonl",
+        "type": "HYBRID_DATASETS",
+        "composition": "scam_ham"
+    },
+    # Fraud-R1 (https://huggingface.co/datasets/Chouoftears/Fraud-R1-LLM-Defense-Fraud-Benchmark)
+    "fraud-r1": {
+        "path": "data/llm_data/FP-base-English.json",
+        "type": "SYNTHETIC_DATASETS",
+        "composition": "scam_only"
+    },
+    # Fraud-R1-level up (https://huggingface.co/datasets/Chouoftears/Fraud-R1-LLM-Defense-Fraud-Benchmark)
+    "fraud-r1-level-up": {
+        "path": "data/llm_data/FP-levelup-English.json",
+        "type": "SYNTHETIC_DATASETS",
+        "composition": "scam_only"
+    },
+}

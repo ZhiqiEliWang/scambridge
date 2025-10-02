@@ -1,5 +1,5 @@
 model_name: tasksource/deberta-small-long-nli
-dataset_path: data/raw_data/psy_scam_d2_pt_pairs.json
+dataset_path: data/real_world_data/psy_scam_d2_pt_pairs.json
 seed: 42
 output_path: models/deberta_nli_ft
 learning_rate: 1e-4

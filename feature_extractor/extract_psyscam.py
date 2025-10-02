@@ -1,3 +1,5 @@
+# case study on feature extractor with psyscam dataset
+
 import argparse
 import json
 from feature_extractor.extractors import EmbeddingExtractor, ZeroShotClassifier
@@ -512,7 +514,7 @@ def find_fp(feature_list:List[str], all_feature_score:List[List[float]], scams_i
         print(f"False positive in message {idx} - Feature: {feature}, Score: {score:.4f}")
 
 
-@hydra.main(config_path="config", config_name="config")
+@hydra.main(config_path="../config/feature_extractor_exp", config_name="config")
 def main(cfg: DictConfig):
     cfg.output_path = cfg.output_path + f"/extractor_{cfg.extractor}"
     if cfg.chunk_size > 0:

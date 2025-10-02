@@ -94,7 +94,7 @@ def compute_metrics(eval_pred: EvalPrediction):
     }
 
 
-@hydra.main(config_path="config", config_name="config")
+@hydra.main(config_path="../config/fine_tuning_extractor", config_name="config")
 def main(cfg: DictConfig):
     # Set seed for reproducibility
     torch.manual_seed(cfg.seed)

@@ -2,7 +2,7 @@ from litellm import completion, get_supported_openai_params
 import os
 import datetime
 
-from configs import gemini_key, openai_key
+from config.keys import gemini_key, openai_key
 
 
 generation_schemas = {
