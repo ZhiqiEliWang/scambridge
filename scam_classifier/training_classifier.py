@@ -10,16 +10,17 @@ from hydra.utils import to_absolute_path
 from omegaconf import DictConfig, OmegaConf
 import torch.nn as nn
 from torch.nn import CrossEntropyLoss
-from typing import Any, Optional, Union, Literal
+from typing import Any, Optional, Union
 from dataclasses import dataclass
 import wandb
 import tempfile
+from collections import Counter
 
 from scam_classifier.extract_rationale import annotate_rationale
 from data.dataset import load_hf_dataset
 
 # all supported attribution types
-ATT_TYPE = Literal["top_layer_attn"]
+ATT_TYPE = ["top_layer_attn"]
 
 class CustomClassificationHead(nn.Module):
     """Head for sentence-level classification tasks."""
@@ -57,7 +58,8 @@ class ScamClassifier(torch.nn.Module):
             num_labels=num_labels,
             classifier_dropout=0.0,
         )
-        
+        self.config.lambda_er = lambda_er
+
         # Load the pre-trained model
         self.base_model = AutoModelForSequenceClassification.from_pretrained(
             model_name_or_path,
@@ -70,12 +72,7 @@ class ScamClassifier(torch.nn.Module):
             raise ValueError(f"Invalid attribution type: {attribution_type}")
         
         self.attribution_type = attribution_type
-
-
         self.classifier = CustomClassificationHead(self.config)
-
-        self.config.lambda_er = lambda_er
-        
         self.lambda_er = lambda_er
         self.num_labels = num_labels
 
@@ -525,8 +522,9 @@ def main(cfg: DictConfig):
     print("Dataset loaded successfully")
 
     # dataset composition
-    print(f"Train dataset composition: {dataset['train']['label'].value_counts()}")
-    print(f"Test dataset composition: {dataset['test']['label'].value_counts()}")
+    print("Dataset composition: (0: ham, 1: scam)")
+    print(f"Train dataset composition: {Counter(dataset['train']['label'])}")
+    print(f"Test dataset composition: {Counter(dataset['test']['label'])}")
 
     train_ds, test_ds = dataset["train"], dataset["test"]
 

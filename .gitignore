@@ -6,3 +6,4 @@ data/ # Or ignore entire data directory
 results/
 models/
 hydra_logs/
+outputs/
