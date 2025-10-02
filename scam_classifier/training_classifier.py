@@ -124,6 +124,9 @@ class ScamClassifier(torch.nn.Module):
             er_loss = self.compute_er_loss(
                 attribution, feature_score, attention_mask
             )
+            print(f"ER loss: {er_loss.item()}")
+            print(f"feature_score: {feature_score.shape}")
+            print(f"attribution: {attribution.shape}")
             
             # Store individual losses for logging
             self.last_task_loss = task_loss.item()
@@ -285,11 +288,11 @@ class ERTrainer(Trainer):
             model, inputs, prediction_loss_only, ignore_keys
         )
     
-    def log(self, logs):
+    def log(self, logs, **kwargs):
         """
         Override log method to add wandb logging
         """
-        super().log(logs)
+        super().log(logs, **kwargs)
         
         # Log to wandb if available
         if wandb.run is not None:
