@@ -92,6 +92,7 @@ class ScamClassifier(torch.nn.Module):
             "input_ids": input_ids,
             "attention_mask": attention_mask,
             "output_attentions": True,
+            "output_hidden_states": True,  # Make sure this is included
             "return_dict": return_dict,
         }
         
@@ -100,7 +101,8 @@ class ScamClassifier(torch.nn.Module):
         
         outputs = self.base_model(**base_model_args, **kwargs)
         
-        sequence_output = outputs[0]
+        # Get the last hidden state (before the classification head)
+        sequence_output = outputs.hidden_states[-1]
         logits = self.classifier(sequence_output)
         
         task_loss = None
