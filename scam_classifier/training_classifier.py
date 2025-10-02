@@ -88,15 +88,18 @@ class ScamClassifier(torch.nn.Module):
         **kwargs
     ):
         # Forward through base model
-        outputs = self.base_model(
-            input_ids=input_ids,
-            attention_mask=attention_mask,
-            token_type_ids=token_type_ids,
-            labels=labels,
-            output_attentions=True,
-            return_dict=return_dict,
-            **kwargs
-        )
+        base_model_args = {
+            "input_ids": input_ids,
+            "attention_mask": attention_mask,
+            "labels": labels,
+            "output_attentions": True,
+            "return_dict": return_dict,
+        }
+        
+        if token_type_ids is not None:
+            base_model_args["token_type_ids"] = token_type_ids
+        
+        outputs = self.base_model(**base_model_args, **kwargs)
         
         sequence_output = outputs[0]
         logits = self.classifier(sequence_output)
