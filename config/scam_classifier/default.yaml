@@ -56,6 +56,7 @@ training:
 feature_extractor:
   model_name: "models/deberta_nli_ft"
   annotated_ds_dir: ${work_dir}/classifier_dataset/
+  batch_size: 256
 
 
 # features

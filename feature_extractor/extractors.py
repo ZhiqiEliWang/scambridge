@@ -35,14 +35,17 @@ def load_classifier_model(model_name):
         "deberta_nli_ft", 
         "bart_nli_ft"
     ]):
-        from transformers import pipeline
+        from transformers import pipeline, AutoTokenizer
+
+        # Load tokenizer with explicit model_max_length to avoid truncation warnings
+        tokenizer = AutoTokenizer.from_pretrained(model_name, model_max_length=512)
+
         clf = pipeline(
             "zero-shot-classification",
-            model=model_name, 
+            model=model_name,
+            tokenizer=tokenizer,
             hypothesis_template="This message uses {}.",
             # ^ default hypothesis_template is "This example is {}."
-            truncation=True,  # Enable truncation
-            max_length=512
         )
     else:
         raise ValueError(f"Unknown model name: {model_name}")
@@ -141,7 +144,8 @@ class ZeroShotClassifier(Extractor):
     """
     def __init__(self, model_name):
         super().__init__()
-        self.model = load_classifier_model(model_name)
+        self.model_name = model_name
+        self.pipeline = load_classifier_model(model_name)
         self.sentence_tokenizer = None
 
     def extract_features(self, text, 
@@ -194,7 +198,7 @@ class ZeroShotClassifier(Extractor):
 
         scores = {label: [] for label in features}
         for t in text_list:
-            score = self.model(t, candidate_labels=features, multi_label=True)
+            score = self.pipeline(t, candidate_labels=features, multi_label=True)
             if verbose:
                 print(f"\n{'Text chunk' if not sentence_partition else 'Sentence'}: {t}")
                 if score['labels']:
@@ -235,11 +239,12 @@ class ZeroShotClassifier(Extractor):
                                 overlap_size=0,
                                 feature_description_mapping=None,
                                 sentence_partition=True,
-                                batch_size=8,
+                                batch_size=128,
                                 verbose=False,
                                 ) -> List[List[float]] | List[List[Tuple[str, List[float]]]]:
         """
         Extract features from multiple texts in batches for improved performance.
+        Uses the pipeline's built-in batching capabilities.
 
         Args:
             texts: List of input texts to extract features from
@@ -249,7 +254,7 @@ class ZeroShotClassifier(Extractor):
             overlap_size: The overlap size between chunks
             feature_description_mapping: A mapping of feature names to their descriptions
             sentence_partition: Whether to partition the text into sentences
-            batch_size: Number of text segments to process in parallel
+            batch_size: Number of text segments to process in parallel (passed to pipeline)
             verbose: Whether to print verbose output
 
         Returns:
@@ -257,7 +262,6 @@ class ZeroShotClassifier(Extractor):
             - If aggregation is specified: List[List[float]] - scores for each text
             - If aggregation is None: List[List[Tuple[str, List[float]]]] - (segment, scores) for each text
         """
-        
         if sentence_partition is not False and chunk_size > 0:
             raise ValueError("Cannot use both sentence_partition and chunk_size at the same time.")
 
@@ -266,9 +270,11 @@ class ZeroShotClassifier(Extractor):
         else:
             features = features_name
 
+        # reload the model with batch size
+        self.pipeline = load_classifier_model(self.model_name)
+
         # Prepare all text segments with their source text index
         all_segments = []
-        segment_to_text_idx = []
         text_segment_counts = []
         
         for text_idx, text in enumerate(texts):
@@ -285,7 +291,6 @@ class ZeroShotClassifier(Extractor):
             
             text_segment_counts.append(len(text_list))
             all_segments.extend(text_list)
-            segment_to_text_idx.extend([text_idx] * len(text_list))
             
             if verbose:
                 print(f"Text {text_idx} partitioned into {len(text_list)} {'sentences' if sentence_partition else 'chunks'}.")
@@ -296,7 +301,7 @@ class ZeroShotClassifier(Extractor):
             batch = all_segments[i:i+batch_size]
             
             # Process batch - model always receives a list and returns list of dicts
-            batch_results = self.model(batch, candidate_labels=features, multi_label=True)
+            batch_results = self.pipeline(batch, candidate_labels=features, multi_label=True)
             
             for segment_text, result in zip(batch, batch_results):
                 # Store as dict for easier lookup, preserving original behavior

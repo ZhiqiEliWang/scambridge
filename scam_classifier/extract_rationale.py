@@ -22,7 +22,8 @@ def score_aggregation(scores: List[float], c=9) -> float:
 def annotate_rationale(model: str, 
                        dataset: Union[Dataset, DatasetDict], 
                        features: List[str],
-                       save_dir: str
+                       save_dir: str,
+                       batch_size: int
                        ) -> Union[Dataset, DatasetDict]:
     """
     Annotate the rationale for each message using ZeroShotClassifier
@@ -32,7 +33,7 @@ def annotate_rationale(model: str,
         dataset (Union[Dataset, DatasetDict]): The dataset to annotate (can have train/test splits)
         features (List[str]): The features to annotate
         annotated_ds_dir (str): Directory to save annotated dataset
-
+        batch_size (int): Number of text segments to process in parallel (passed to pipeline)
     Returns:
         Union[Dataset, DatasetDict]: The annotated dataset
     """
@@ -48,14 +49,14 @@ def annotate_rationale(model: str,
         for split_name, split_dataset in dataset.items():
             print(f"Annotating {split_name} split...")
             annotated_splits[split_name] = _annotate_single_dataset(
-                extractor, split_dataset, features
+                extractor, split_dataset, features, batch_size
             )
         
         # Create new DatasetDict
         new_ds = DatasetDict(annotated_splits)
     else:
         # Process single dataset
-        new_ds = _annotate_single_dataset(extractor, dataset, features)
+        new_ds = _annotate_single_dataset(extractor, dataset, features, batch_size)
     
     # Save to disk
     new_ds.save_to_disk(save_dir)
@@ -64,7 +65,8 @@ def annotate_rationale(model: str,
 
 def _annotate_single_dataset(extractor: ZeroShotClassifier, 
                              dataset: Dataset, 
-                             features: List[str]) -> Dataset:
+                             features: List[str],
+                             batch_size: int) -> Dataset:
     """
     Helper function to annotate a single dataset (without splits)
     
@@ -72,7 +74,7 @@ def _annotate_single_dataset(extractor: ZeroShotClassifier,
         extractor: ZeroShotClassifier instance
         dataset: Single Dataset object
         features: List of features to extract
-        
+        batch_size: Number of text segments to process in parallel (passed to pipeline)
     Returns:
         Dataset: Annotated dataset with sentences and pt_scores
     """
@@ -84,7 +86,7 @@ def _annotate_single_dataset(extractor: ZeroShotClassifier,
         messages, 
         features,
         sentence_partition=True,
-        batch_size=32,
+        batch_size=batch_size,
     )
     
     # Build lists for new columns

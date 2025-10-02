@@ -504,7 +504,10 @@ def main(cfg: DictConfig):
         os.unlink(tmp_file_path)
     
     # ------------------- Annotate dataset with rationales -------------------
-    if not os.path.exists(cfg.feature_extractor.annotated_ds_dir):
+    # if the annotated dataset directory does not exist, or is empty, annotate the dataset
+    if (not os.path.exists(cfg.feature_extractor.annotated_ds_dir) or
+        not os.path.isdir(cfg.feature_extractor.annotated_ds_dir) or
+        not any(os.scandir(cfg.feature_extractor.annotated_ds_dir))):
         print("Annotating dataset with rationales...")
         datasets = cfg.dataset.names
         # load the data mixture with pre-split
@@ -512,7 +515,8 @@ def main(cfg: DictConfig):
         annotate_rationale(model=cfg.feature_extractor.model_name, 
                         dataset=dataset, 
                         features=cfg.features, 
-                        save_dir=cfg.feature_extractor.annotated_ds_dir
+                        save_dir=cfg.feature_extractor.annotated_ds_dir,
+                        batch_size=cfg.feature_extractor.batch_size
                         )
         
 
