@@ -248,7 +248,7 @@ class ScamClassifier(torch.nn.Module):
 
 
 class ERTrainer(Trainer):
-    def compute_loss(self, model, inputs, return_outputs=False):
+    def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
         """
         Compute loss with proper handling of feature_score / rationale
         """
@@ -268,6 +268,7 @@ class ERTrainer(Trainer):
             })
         
         return (loss, outputs) if return_outputs else loss
+
     
     def prediction_step(self, model, inputs, prediction_loss_only, ignore_keys=None):
         """
