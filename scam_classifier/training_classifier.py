@@ -87,6 +87,7 @@ class ScamClassifier(torch.nn.Module):
         return_dict=True,
         **kwargs
     ):
+        
         # Forward through base model
         base_model_args = {
             "input_ids": input_ids,
@@ -110,6 +111,8 @@ class ScamClassifier(torch.nn.Module):
         if labels is not None:
             loss_fct = CrossEntropyLoss()
             task_loss = loss_fct(logits.view(-1, self.num_labels), labels.view(-1).long())
+
+        print(f"task_loss: {task_loss}", f"feature_score: {feature_score}")
             
         if task_loss is not None and feature_score is not None and self.lambda_er > 0:
             # Compute ER loss
@@ -124,9 +127,6 @@ class ScamClassifier(torch.nn.Module):
             er_loss = self.compute_er_loss(
                 attribution, feature_score, attention_mask
             )
-            print(f"ER loss: {er_loss.item()}")
-            print(f"feature_score: {feature_score.shape}")
-            print(f"attribution: {attribution.shape}")
             
             # Store individual losses for logging
             self.last_task_loss = task_loss.item()
