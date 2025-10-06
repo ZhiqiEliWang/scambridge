@@ -20,7 +20,10 @@ class ScoreAggregator:
         self.c = c
 
     def __call__(self, scores: List[float]) -> float:
-        return np.tanh(self.c * sum(scores))
+        if len(scores) == 1 and type(scores[0]) == List:
+            score = scores[0]
+        sum_scores = sum(scores)
+        return np.tanh(self.c * sum_scores)
 
 
 def annotate_rationale(model: str, 
