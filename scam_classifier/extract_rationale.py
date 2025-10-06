@@ -20,7 +20,7 @@ class ScoreAggregator:
         self.c = c
 
     def __call__(self, scores: List[float]) -> float:
-        if len(scores) == 1 and type(scores[0]) == List:
+        if len(scores) == 1 and type(scores[0]) == list:
             scores = scores[0]
         print(scores)
         sum_scores = sum(scores)
