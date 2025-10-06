@@ -504,18 +504,21 @@ def main(cfg: DictConfig):
     print("Dataset loaded successfully")
 
     # aggregate feature scores
-    aggregator = ScoreAggregator(c=len(cfg.features))
-    # print first row of x['feature_scores']
-    dataset = dataset.map(
-        lambda x: {"feature_score_aggregated": [aggregator(score) for score in x['feature_scores']]},
-        batched=True
-    )
-    print("Feature scores aggregated successfully")
-    # empty the annotated_ds_dir
-    shutil.rmtree(cfg.feature_extractor.annotated_ds_dir)
-    # save the dataset
-    dataset.save_to_disk(cfg.feature_extractor.annotated_ds_dir)
-    print("Dataset saved successfully with aggregated feature scores")
+    if (not os.path.exists(cfg.feature_extractor.aggregated_ds_dir) or
+        not os.path.isdir(cfg.feature_extractor.aggregated_ds_dir) or
+        not any(os.scandir(cfg.feature_extractor.aggregated_ds_dir))):
+        print("Aggregating feature scores...")
+        aggregator = ScoreAggregator(c=len(cfg.features))
+        # print first row of x['feature_scores']
+        dataset = dataset.map(
+            lambda x: {"feature_score_aggregated": [aggregator(score) for score in x['feature_scores']]},
+            batched=True
+        )
+        dataset.save_to_disk(cfg.feature_extractor.aggregated_ds_dir)
+        print("Dataset saved successfully with aggregated feature scores")
+    
+    dataset = load_from_disk(cfg.feature_extractor.aggregated_ds_dir)
+    print("Dataset loaded successfully with aggregated feature scores")
 
     # dataset composition
     print("Dataset composition: (0: ham, 1: scam)")
