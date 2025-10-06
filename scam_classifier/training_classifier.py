@@ -504,6 +504,8 @@ def main(cfg: DictConfig):
 
     # aggregate feature scores
     aggregator = ScoreAggregator(c=len(cfg.features))
+    # print first row of x['feature_scores']
+    print(dataset['train'][0]['feature_scores'])
     dataset = dataset.map(
         lambda x: {"feature_score_aggregated": [aggregator(score) for score in x['feature_scores']]},
         batched=True
