@@ -22,13 +22,12 @@ class ScoreAggregator:
     def __call__(self, scores: List[float]) -> float:
         if len(scores) == 1 and type(scores[0]) == List:
             score = scores[0]
-        sum_scores = sum(scores)
         try:
-            ret = np.tanh(self.c * sum_scores)
+            sum_scores = sum(scores)
         except Exception as e:
             print(e)
             raise ValueError(f"Error aggregating scores: {scores}")
-
+        ret = np.tanh(self.c * sum_scores)
         return ret
 
 
