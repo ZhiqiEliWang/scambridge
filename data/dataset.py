@@ -123,7 +123,7 @@ def load_hf_dataset(dataset_names: List[str], train_ratio: float, seed: int) -> 
     # Create a single Dataset object with all merged data
     merged_dataset = Dataset.from_dict({
         "text": all_messages,
-        "label": all_labels
+        "labels": all_labels
     })
 
     merged_dataset = merged_dataset.train_test_split(test_size=1-train_ratio)

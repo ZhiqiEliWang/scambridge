@@ -37,7 +37,6 @@ def annotate_rationale(model: str,
     Returns:
         Union[Dataset, DatasetDict]: The annotated dataset
     """
-    from datasets import DatasetDict
     
     mkdir_p(save_dir)
     extractor = ZeroShotClassifier(model)

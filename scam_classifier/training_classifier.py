@@ -531,16 +531,16 @@ def main(cfg: DictConfig):
 
     # dataset composition
     print("Dataset composition: (0: ham, 1: scam)")
-    print(f"Train dataset composition: {Counter(dataset['train']['label'])}")
-    print(f"Test dataset composition: {Counter(dataset['test']['label'])}")
+    print(f"Train dataset composition: {Counter(dataset['train']['labels'])}")
+    print(f"Test dataset composition: {Counter(dataset['test']['labels'])}")
 
     train_ds, test_ds = dataset["train"], dataset["test"]
 
-    # dataset structure: {message, label, sentences, pt_scores}
+    # dataset structure: {message, labels, sentences, feature_scores}
     # message: str
-    # label: int
+    # labels: int
     # sentences: List[str] # list of sentences in the message
-    # pt_scores: List[float] # pt score for each sentence, aggregated scores
+    # feature_scores: List[List[float]] # feature scores for each sentence
 
     # ------------------- Tokenize datasets & init model -------------------
 
@@ -565,16 +565,11 @@ def main(cfg: DictConfig):
         batched=True,
         remove_columns=['text', 'sentences', 'feature_scores'],
     )
-    # Rename 'label' to 'labels' for HuggingFace Trainer compatibility
-    tokenized_train = tokenized_train.rename_column('label', 'labels')
-    
     tokenized_val = test_ds.map(
         lambda x: tokenize_function_with_feature_score(x, tokenizer, text_key="text", max_length=max_length),
         batched=True,
         remove_columns=['text', 'sentences', 'feature_scores']
     )
-    # Rename 'label' to 'labels' for HuggingFace Trainer compatibility
-    tokenized_val = tokenized_val.rename_column('label', 'labels')
     
     # Custom data collator
     data_collator = DataCollatorWithPaddingAndFeatureScore(
