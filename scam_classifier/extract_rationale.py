@@ -23,7 +23,12 @@ class ScoreAggregator:
         if len(scores) == 1 and type(scores[0]) == List:
             score = scores[0]
         sum_scores = sum(scores)
-        return np.tanh(self.c * sum_scores)
+        try:
+            ret = np.tanh(self.c * sum_scores)
+        except:
+            raise ValueError(f"Error aggregating scores: {scores}")
+
+        return ret
 
 
 def annotate_rationale(model: str, 
