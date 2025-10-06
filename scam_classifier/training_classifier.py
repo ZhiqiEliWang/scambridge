@@ -266,13 +266,13 @@ class ERTrainer(Trainer):
         loss = outputs.loss if hasattr(outputs, 'loss') else outputs[0]
         
         # Log individual losses if available
-        if hasattr(model, 'last_task_loss') and hasattr(model, 'last_er_loss'):
-            self.log({
-                "train/task_loss": model.last_task_loss,
-                "train/er_loss": model.last_er_loss,
-                "train/total_loss": loss.item(),
-                "train/lambda_er": model.lambda_er
-            })
+        # if hasattr(model, 'last_task_loss') and hasattr(model, 'last_er_loss'):
+        #     self.log({
+        #         "train/task_loss": model.last_task_loss,
+        #         "train/er_loss": model.last_er_loss,
+        #         "train/total_loss": loss.item(),
+        #         "train/lambda_er": model.lambda_er
+        #     })
         
         return (loss, outputs) if return_outputs else loss
 
