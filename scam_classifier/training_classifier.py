@@ -15,6 +15,7 @@ from dataclasses import dataclass
 import wandb
 import tempfile
 from collections import Counter
+import shutil
 
 from scam_classifier.extract_rationale import annotate_rationale, ScoreAggregator
 from data.dataset import load_hf_dataset
@@ -510,6 +511,8 @@ def main(cfg: DictConfig):
         batched=True
     )
     print("Feature scores aggregated successfully")
+    # empty the annotated_ds_dir
+    shutil.rmtree(cfg.feature_extractor.annotated_ds_dir)
     # save the dataset
     dataset.save_to_disk(cfg.feature_extractor.annotated_ds_dir)
     print("Dataset saved successfully with aggregated feature scores")
