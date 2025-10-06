@@ -25,7 +25,8 @@ class ScoreAggregator:
         sum_scores = sum(scores)
         try:
             ret = np.tanh(self.c * sum_scores)
-        except:
+        except Exception as e:
+            print(e)
             raise ValueError(f"Error aggregating scores: {scores}")
 
         return ret
