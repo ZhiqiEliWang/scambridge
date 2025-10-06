@@ -91,20 +91,20 @@ def _annotate_single_dataset(extractor: ZeroShotClassifier,
     
     # Build lists for new columns
     all_sentences = []
-    all_scores = []
+    all_feature_scores = []
     
     for rationale in rationales:
         sentences = []
-        scores = []
-        for sentence, score in rationale:  # each message is split into sentences
+        feature_scores = []
+        for sentence, feature_score in rationale:  # each message is split into sentences
             sentences.append(sentence)  # each sentence in the message
-            scores.append(score_aggregation(score, len(score)))  # aggregated scores
+            feature_scores.append(feature_score)
         all_sentences.append(sentences)
-        all_scores.append(scores)
-    
+        all_feature_scores.append(feature_scores)
+
     # Add new columns to dataset
     new_ds = dataset.add_column("sentences", all_sentences)
-    new_ds = new_ds.add_column("feature_scores", all_scores)
+    new_ds = dataset.add_column("feature_scores", all_feature_scores)
 
 
     return new_ds
