@@ -8,15 +8,19 @@ from llm_query.utils import mkdir_p
 from typing import Union
 
 
-def score_aggregation(scores: List[float], c=9) -> float:
+class ScoreAggregator:
     """
-    Aggregate the scores using tanh(c*sum(scores))
+    Callable aggregator that applies tanh(c * sum(scores)).
 
-    default c is 9, so when scores one score = 1 and the 
-    other scores = 0, the aggregated score ~ 0.76.
-    We recommend using c = number of features.
+    Initialize with a preset c (we recommend c = number of features),
+    then call the instance with a list of scores.
     """
-    return np.tanh(c*sum(scores))
+
+    def __init__(self, c: int = 9):
+        self.c = c
+
+    def __call__(self, scores: List[float]) -> float:
+        return np.tanh(self.c * sum(scores))
 
 
 def annotate_rationale(model: str, 

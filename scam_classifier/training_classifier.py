@@ -16,7 +16,7 @@ import wandb
 import tempfile
 from collections import Counter
 
-from scam_classifier.extract_rationale import annotate_rationale
+from scam_classifier.extract_rationale import annotate_rationale, ScoreAggregator
 from data.dataset import load_hf_dataset
 
 # all supported attribution types
@@ -345,77 +345,52 @@ class DataCollatorWithPaddingAndFeatureScore:
 def tokenize_function_with_feature_score(examples, tokenizer, text_key="text", max_length=512):
     """
     Tokenize the full message and create token-level rationales from sentence-level PT scores.
-    
-    Args:
-        examples: Batch of examples with '<text_key>', 'sentences', and 'pt_scores'
-        tokenizer: HuggingFace tokenizer
-        text_key: Key for the text column in the examples
-        max_length: Maximum sequence length
-        
-    Returns:
-        Dictionary with tokenized inputs and feature_score
     """
-    # Tokenize the full messages
+    # Tokenize ONCE with offset_mapping
     tokenized = tokenizer(
         examples[text_key],
         truncation=True,
-        padding=False,  # Dynamic padding in data collator
+        padding=False,
         max_length=max_length,
-        add_special_tokens=True
+        add_special_tokens=True,
+        return_offsets_mapping=True  # ← Add this!
     )
-    # assert [CLS] and [SEP] are present
-    # TODO: remove this after debugging
+    
     assert tokenized['input_ids'][0][0] == tokenizer.cls_token_id
     assert tokenized['input_ids'][0][-1] == tokenizer.sep_token_id
     
-    all_token_level_feature_scores = [] # 
-    # Create token-level feature_score for each example
-    for i, (full_text, sentences, feature_scores) in enumerate(
-        zip(examples[text_key], examples['sentences'], examples['feature_scores'])
+    all_token_level_feature_scores = []
+    
+    # Use the offset_mapping from the first tokenization
+    for i, (full_text, sentences, feature_score_aggregated) in enumerate(
+        zip(examples[text_key], examples['sentences'], examples['feature_score_aggregated'])
     ):
-        # Get the tokenized sequence for this example
         input_ids = tokenized['input_ids'][i]
+        offset_mapping = tokenized['offset_mapping'][i] 
         seq_length = len(input_ids)
         
-        # Initialize feature_score vector (same length as tokens)
         token_level_feature_scores = [0.0] * seq_length
         
-        # Tokenize the full text to get offsets
-        full_encoding = tokenizer(
-            full_text,
-            truncation=True,
-            max_length=max_length,
-            return_offsets_mapping=True
-        )
-        
-        offset_mapping = full_encoding['offset_mapping']
-        
-        # For each sentence, find which tokens it corresponds to
+        # Map sentences to tokens using offset_mapping
         char_position = 0
-        for sentence, s in zip(sentences, token_level_feature_scores):
-            # Find where this sentence starts in the full text
+        for sentence, s in zip(sentences, feature_score_aggregated): 
             sentence_start = full_text.find(sentence, char_position)
             
             if sentence_start == -1:
-                # Sentence not found (edge case), skip
                 continue
                 
             sentence_end = sentence_start + len(sentence)
-            char_position = sentence_end  # Update for next search
+            char_position = sentence_end
             
-            # Assign the feature_score to all tokens that overlap with this sentence
             for token_idx, (start, end) in enumerate(offset_mapping):
                 if start is None or end is None:
-                    # Special token ([CLS], [SEP], [PAD])
                     continue
                     
-                # Check if token overlaps with sentence
                 if start < sentence_end and end > sentence_start:
                     token_level_feature_scores[token_idx] = s
 
         all_token_level_feature_scores.append(token_level_feature_scores)
     
-    # Add feature_score to the output
     tokenized['feature_score'] = all_token_level_feature_scores
     
     return tokenized
@@ -523,11 +498,20 @@ def main(cfg: DictConfig):
                         save_dir=cfg.feature_extractor.annotated_ds_dir,
                         batch_size=cfg.feature_extractor.batch_size
                         )
-        
-
 
     dataset = load_from_disk(cfg.feature_extractor.annotated_ds_dir)
     print("Dataset loaded successfully")
+
+    # aggregate feature scores
+    aggregator = ScoreAggregator(c=len(cfg.features))
+    dataset = dataset.map(
+        lambda x: {"feature_score_aggregated": [aggregator(score) for score in x['feature_scores']]},
+        batched=True
+    )
+    print("Feature scores aggregated successfully")
+    # save the dataset
+    dataset.save_to_disk(cfg.feature_extractor.annotated_ds_dir)
+    print("Dataset saved successfully with aggregated feature scores")
 
     # dataset composition
     print("Dataset composition: (0: ham, 1: scam)")
