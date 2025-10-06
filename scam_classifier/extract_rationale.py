@@ -19,12 +19,11 @@ class ScoreAggregator:
     def __init__(self, c: int = 9):
         self.c = c
 
-    def __call__(self, scores: List[float]) -> float:
-        if len(scores) == 1 and type(scores[0]) == list:
-            scores = scores[0]
-        print(scores)
-        sum_scores = sum(scores)
-        ret = np.tanh(self.c * sum_scores)
+    def __call__(self, scores: List[List[float]]) -> List[float]:
+        ret = []
+        for score in scores:
+            sum_scores = sum(score)
+            ret.append(np.tanh(self.c * sum_scores))
         return ret
 
 
