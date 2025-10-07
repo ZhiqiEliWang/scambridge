@@ -697,7 +697,7 @@ def main(cfg: DictConfig):
             "max_length": cfg.dataset.max_length,
             "datasets": cfg.dataset.names,
             "hydra_config_resolved": OmegaConf.to_yaml(cfg)
-        })
+        }, allow_val_change=True)
         
         # Finish wandb run
         wandb.finish()
