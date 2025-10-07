@@ -285,6 +285,13 @@ class ERTrainer(Trainer):
         # Remove human_rationales for evaluation if not needed
         inputs = {k: v for k, v in inputs.items() if k != "feature_score"}
         
+        # Ignore variable-length outputs that can't be concatenated across batches
+        if ignore_keys is None:
+            ignore_keys = []
+        
+        # Add hidden_states and attentions to ignore_keys since they have variable lengths
+        ignore_keys = list(ignore_keys) + ["hidden_states", "attentions"]
+        
         return super().prediction_step(
             model, inputs, prediction_loss_only, ignore_keys
         )
