@@ -313,18 +313,11 @@ class ERTrainer(Trainer):
         Override log method to add wandb logging while matching base signature.
         """
         # Inject task/er losses if available
-        # Note: Don't add train/ or eval/ prefixes - Trainer adds them automatically
         if hasattr(self, 'model') and hasattr(self.model, 'last_task_loss') and hasattr(self.model, 'last_er_loss'):
-            # Training step logs usually have 'loss'
             if 'loss' in logs:
                 logs['task_loss'] = self.model.last_task_loss
                 logs['er_loss'] = self.model.last_er_loss
                 logs['total_loss'] = logs.get('loss')
-            # Evaluation logs usually have 'eval_loss' or metrics prefixed with 'eval_'
-            # For eval, we skip logging here since evaluate() method handles it properly
-            # if any(k.startswith('eval') for k in logs.keys()) or 'eval_loss' in logs:
-            #     logs['eval/task_loss'] = self.model.last_task_loss
-            #     logs['eval/er_loss'] = self.model.last_er_loss
 
         # Call parent with expected positional args
         super().log(logs, start_time)
