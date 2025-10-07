@@ -518,8 +518,8 @@ def main(cfg: DictConfig):
         print("Dataset saved successfully with aggregated feature scores")
     
     dataset = load_from_disk(cfg.feature_extractor.aggregated_ds_dir)
-    print(f"Dataset loaded successfully with aggregated feature scores\n 
-          Columns: {dataset.column_names}")
+    print("Dataset loaded successfully with aggregated feature scores")
+    print(f"Columns: {dataset.column_names}")
 
     # dataset composition
     print("Dataset composition: (0: ham, 1: scam)")
