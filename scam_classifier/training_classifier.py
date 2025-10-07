@@ -113,7 +113,7 @@ class ScamClassifier(torch.nn.Module):
             loss_fct = CrossEntropyLoss()
             task_loss = loss_fct(logits.view(-1, self.num_labels), labels.view(-1).long())
 
-        print(f"task_loss: {task_loss}", f"feature_score: {feature_score}")
+        # print(f"task_loss: {task_loss}", f"feature_score: {feature_score}")
             
         if task_loss is not None and feature_score is not None and self.lambda_er > 0:
             # Compute ER loss
