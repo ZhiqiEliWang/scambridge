@@ -442,16 +442,16 @@ def compute_metrics(eval_pred):
         })
     
     metrics = {
-        'eval/accuracy': accuracy,
-        'eval/precision': precision,
-        'eval/recall': recall,
-        'eval/f1': f1,
-        'eval/precision_ham': precision_per_class[0] if len(precision_per_class) > 0 else 0.0,
-        'eval/recall_ham': recall_per_class[0] if len(recall_per_class) > 0 else 0.0,
-        'eval/f1_ham': f1_per_class[0] if len(f1_per_class) > 0 else 0.0,
-        'eval/precision_scam': precision_per_class[1] if len(precision_per_class) > 1 else 0.0,
-        'eval/recall_scam': recall_per_class[1] if len(recall_per_class) > 1 else 0.0,
-        'eval/f1_scam': f1_per_class[1] if len(f1_per_class) > 1 else 0.0,
+        'accuracy': accuracy,
+        'precision': precision,
+        'recall': recall,
+        'f1': f1,
+        'precision_ham': precision_per_class[0] if len(precision_per_class) > 0 else 0.0,
+        'recall_ham': recall_per_class[0] if len(recall_per_class) > 0 else 0.0,
+        'f1_ham': f1_per_class[0] if len(f1_per_class) > 0 else 0.0,
+        'precision_scam': precision_per_class[1] if len(precision_per_class) > 1 else 0.0,
+        'recall_scam': recall_per_class[1] if len(recall_per_class) > 1 else 0.0,
+        'f1_scam': f1_per_class[1] if len(f1_per_class) > 1 else 0.0,
     }
     
     return metrics
