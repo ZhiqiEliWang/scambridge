@@ -501,6 +501,7 @@ def main(cfg: DictConfig):
         # Convert Hydra config to a plain container to satisfy wandb's JSON serialization
         cfg_dict = OmegaConf.to_container(cfg, resolve=True)
         wandb.init(
+            entity=cfg.wandb_team,
             project=cfg.wandb_project,
             config=cfg_dict,
             name=f"scam_classifier_{cfg.model.name}_{cfg.model.lambda_er}",
