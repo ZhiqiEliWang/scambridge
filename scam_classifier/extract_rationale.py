@@ -16,13 +16,31 @@ class ScoreAggregator:
     then call the instance with a list of scores.
     """
 
-    def __init__(self, c: int = 9):
+    def __init__(self, c: int = 9, pre_activate: bool = False):
+        self.pre_activate = pre_activate
         self.c = c
+
+    def _activate(self, s: float) -> float:
+        """
+        Piecewise linear:
+        - [0, 0.5]: map to 0
+        - [0.5, 0.7]: map to [0, 0.3] (slow rise)
+        - [0.7, 1.0]: map to [0.3, 1.0] (fast rise)
+        """
+        if s < 0.5:
+            return 0.0
+        elif s < 0.7:
+            return (s - 0.5) / (0.7 - 0.5) * 0.3
+        else:
+            return 0.3 + (s - 0.7) / (1.0 - 0.7) * 0.7
 
     def __call__(self, scores: List[List[float]]) -> List[float]:
         ret = []
         for score in scores:
-            sum_scores = sum(score)
+            if self.pre_activate: # activate the scores before aggregation
+                sum_scores = sum(self._activate(s) for s in score)
+            else:
+                sum_scores = sum(score)
             ret.append(np.tanh(self.c * sum_scores))
         return ret
 

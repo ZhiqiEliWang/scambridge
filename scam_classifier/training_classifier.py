@@ -311,6 +311,9 @@ class DataCollatorWithPaddingAndFeatureScore:
         feature_score = None
         if "feature_score" in features[0]:
             feature_score = [f.pop("feature_score") for f in features]
+        # Also defensively drop any stray columns that should not be padded
+        if "feature_score_aggregated" in features[0]:
+            _ = [f.pop("feature_score_aggregated", None) for f in features]
         
         # Use default data collator for standard features
         batch = self.tokenizer.pad(
@@ -393,6 +396,10 @@ def tokenize_function_with_feature_score(examples, tokenizer, text_key="text", m
         all_token_level_feature_scores.append(token_level_feature_scores)
     
     tokenized['feature_score'] = all_token_level_feature_scores
+    
+    # We no longer need offset mappings after constructing token-level scores
+    if 'offset_mapping' in tokenized:
+        tokenized.pop('offset_mapping')
     
     return tokenized
 
@@ -508,7 +515,7 @@ def main(cfg: DictConfig):
         not os.path.isdir(cfg.feature_extractor.aggregated_ds_dir) or
         not any(os.scandir(cfg.feature_extractor.aggregated_ds_dir))):
         print("Aggregating feature scores...")
-        aggregator = ScoreAggregator(c=len(cfg.features))
+        aggregator = ScoreAggregator(c=1, pre_activate=True)
         # print first row of x['feature_scores']
         dataset = dataset.map(
             lambda x: {"feature_score_aggregated": [aggregator(score) for score in x['feature_scores']]},
@@ -555,12 +562,12 @@ def main(cfg: DictConfig):
     tokenized_train = train_ds.map(
         lambda x: tokenize_function_with_feature_score(x, tokenizer, text_key="text", max_length=max_length),
         batched=True,
-        remove_columns=['text', 'sentences', 'feature_scores'],
+        remove_columns=['text', 'sentences', 'feature_scores', 'feature_score_aggregated'],
     )
     tokenized_val = test_ds.map(
         lambda x: tokenize_function_with_feature_score(x, tokenizer, text_key="text", max_length=max_length),
         batched=True,
-        remove_columns=['text', 'sentences', 'feature_scores']
+        remove_columns=['text', 'sentences', 'feature_scores', 'feature_score_aggregated']
     )
     
     # Custom data collator
