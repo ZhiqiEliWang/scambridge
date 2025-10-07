@@ -6,7 +6,7 @@ hydra:
 work_dir: "outputs/scam_classifier_default"
 
 seed: 42
-use_wandb: false
+use_wandb: true
 wandb_project: "scam-classifier-training"
 
 
