@@ -108,15 +108,19 @@ class ScamClassifier(torch.nn.Module):
         logits = self.classifier(sequence_output)
         
         task_loss = None
+        er_loss = None
+        total_loss = None
 
+        # Compute task loss
         if labels is not None:
             loss_fct = CrossEntropyLoss()
             task_loss = loss_fct(logits.view(-1, self.num_labels), labels.view(-1).long())
-
-        # print(f"task_loss: {task_loss}", f"feature_score: {feature_score}")
             
-        if task_loss is not None and feature_score is not None and self.lambda_er > 0:
-            # Compute ER loss
+            # Always store task loss for tracking
+            self.last_task_loss = task_loss.item()
+            
+        # Compute ER loss if feature_score is available
+        if task_loss is not None and feature_score is not None:
             attention_weights = outputs.attentions
             if self.attribution_type == "top_layer_attn":
                 attribution = self.aggregate_attention(
@@ -129,32 +133,30 @@ class ScamClassifier(torch.nn.Module):
                 attribution, feature_score, attention_mask
             )
             
-            # Store individual losses for logging
-            self.last_task_loss = task_loss.item()
+            # Always store ER loss for tracking
             self.last_er_loss = er_loss.item()
             
-            # Combine losses
-            total_loss = task_loss + self.lambda_er * er_loss
-            
-            # Return with updated loss
-            if return_dict:
-                return SequenceClassifierOutput(
-                    loss=total_loss,
-                    logits=logits,
-                    hidden_states=outputs.hidden_states,
-                    attentions=outputs.attentions
-                )
+            # Combine losses based on lambda_er
+            if self.lambda_er > 0:
+                total_loss = task_loss + self.lambda_er * er_loss
             else:
-                return (total_loss, logits)
-            
-        # when lambda_er is 0, only return task loss
+                total_loss = task_loss
+        else:
+            # No ER loss available
+            total_loss = task_loss
+            if task_loss is not None:
+                # Set er_loss to 0 for tracking purposes
+                self.last_er_loss = 0.0
+        
+        # Return results
+        final_loss = total_loss if total_loss is not None else task_loss
         
         if not return_dict:
             output = (logits,) + outputs[2:]
-            return ((task_loss,) + output) if task_loss is not None else output
+            return ((final_loss,) + output) if final_loss is not None else output
 
         return SequenceClassifierOutput(
-            loss=task_loss,
+            loss=final_loss,
             logits=logits,
             hidden_states=outputs.hidden_states,
             attentions=outputs.attentions,
@@ -282,9 +284,6 @@ class ERTrainer(Trainer):
         """
         Prediction step that handles feature_score / rationale gracefully
         """
-        # Remove human_rationales for evaluation if not needed
-        inputs = {k: v for k, v in inputs.items() if k != "feature_score"}
-        
         # Ignore variable-length outputs that can't be concatenated across batches
         if ignore_keys is None:
             ignore_keys = []
@@ -292,16 +291,60 @@ class ERTrainer(Trainer):
         # Add hidden_states and attentions to ignore_keys since they have variable lengths
         ignore_keys = list(ignore_keys) + ["hidden_states", "attentions"]
         
-        return super().prediction_step(
+        result = super().prediction_step(
             model, inputs, prediction_loss_only, ignore_keys
         )
+        
+        # During evaluation, collect per-batch component losses if available
+        try:
+            if not model.training and hasattr(model, 'last_task_loss') and hasattr(model, 'last_er_loss'):
+                if not hasattr(self, '_eval_task_losses'):
+                    self._eval_task_losses = []
+                if not hasattr(self, '_eval_er_losses'):
+                    self._eval_er_losses = []
+                self._eval_task_losses.append(float(model.last_task_loss))
+                self._eval_er_losses.append(float(model.last_er_loss))
+        except Exception:
+            pass
+        
+        return result
     
     def log(self, logs, start_time=None):
         """
         Override log method to add wandb logging while matching base signature.
         """
+        # Inject task/er losses if available
+        if hasattr(self, 'model') and hasattr(self.model, 'last_task_loss') and hasattr(self.model, 'last_er_loss'):
+            # Training step logs usually have 'loss'
+            if 'loss' in logs:
+                logs['train/task_loss'] = self.model.last_task_loss
+                logs['train/er_loss'] = self.model.last_er_loss
+                logs['train/total_loss'] = logs.get('loss')
+            # Evaluation logs usually have 'eval_loss' or metrics prefixed with 'eval_'
+            if any(k.startswith('eval') for k in logs.keys()) or 'eval_loss' in logs:
+                logs['eval/task_loss'] = self.model.last_task_loss
+                logs['eval/er_loss'] = self.model.last_er_loss
+
         # Call parent with expected positional args
         super().log(logs, start_time)
+
+    def evaluate(self, eval_dataset=None, ignore_keys=None, metric_key_prefix: str = "eval"):
+        """
+        Run evaluation and also report mean task and ER losses collected during eval.
+        """
+        # Reset accumulators before eval
+        self._eval_task_losses = []
+        self._eval_er_losses = []
+        
+        metrics = super().evaluate(eval_dataset=eval_dataset, ignore_keys=ignore_keys, metric_key_prefix=metric_key_prefix)
+        
+        # Append aggregated losses if any were collected
+        if getattr(self, '_eval_task_losses', None):
+            metrics[f"{metric_key_prefix}_task_loss"] = float(sum(self._eval_task_losses) / max(1, len(self._eval_task_losses)))
+        if getattr(self, '_eval_er_losses', None):
+            metrics[f"{metric_key_prefix}_er_loss"] = float(sum(self._eval_er_losses) / max(1, len(self._eval_er_losses)))
+        
+        return metrics
         
         # Log to wandb if available
         if wandb.run is not None:
