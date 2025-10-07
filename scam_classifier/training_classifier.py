@@ -458,9 +458,11 @@ def main(cfg: DictConfig):
     
     # Initialize wandb if enabled
     if cfg.use_wandb:
+        # Convert Hydra config to a plain container to satisfy wandb's JSON serialization
+        cfg_dict = OmegaConf.to_container(cfg, resolve=True)
         wandb.init(
             project=cfg.wandb_project,
-            config=cfg,
+            config=cfg_dict,
             name=f"scam_classifier_{cfg.model.name}_{cfg.model.lambda_er}",
             tags=["scam-classifier", "er-loss", cfg.model.attribution_type]
         )
