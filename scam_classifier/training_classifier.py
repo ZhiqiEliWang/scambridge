@@ -501,7 +501,7 @@ def main(cfg: DictConfig):
                         )
 
     dataset = load_from_disk(cfg.feature_extractor.annotated_ds_dir)
-    print("Dataset loaded successfully")
+    print(f"Dataset loaded successfully\n Columns: {dataset.column_names}")
 
     # aggregate feature scores
     if (not os.path.exists(cfg.feature_extractor.aggregated_ds_dir) or
@@ -518,7 +518,8 @@ def main(cfg: DictConfig):
         print("Dataset saved successfully with aggregated feature scores")
     
     dataset = load_from_disk(cfg.feature_extractor.aggregated_ds_dir)
-    print("Dataset loaded successfully with aggregated feature scores")
+    print(f"Dataset loaded successfully with aggregated feature scores\n 
+          Columns: {dataset.column_names}")
 
     # dataset composition
     print("Dataset composition: (0: ham, 1: scam)")
