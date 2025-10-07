@@ -111,7 +111,7 @@ def _annotate_single_dataset(extractor: ZeroShotClassifier,
 
     # Add new columns to dataset
     new_ds = dataset.add_column("sentences", all_sentences)
-    new_ds = dataset.add_column("feature_scores", all_feature_scores)
+    new_ds = new_ds.add_column("feature_scores", all_feature_scores)
 
 
     return new_ds

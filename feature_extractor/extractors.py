@@ -304,7 +304,6 @@ class ZeroShotClassifier(Extractor):
             batch_results = self.pipeline(batch, candidate_labels=features, multi_label=True)
             
             for segment_text, result in zip(batch, batch_results):
-                # Store as dict for easier lookup, preserving original behavior
                 scores_dict = {}
                 for lbl, sc in zip(result['labels'], result['scores']):
                     scores_dict[lbl] = sc
@@ -315,7 +314,6 @@ class ZeroShotClassifier(Extractor):
                     if result['labels']:
                         max_label_len = max(len(lbl) for lbl in result['labels'])
                         for feature in features:
-                            # Match original: use features.index() to get score
                             idx = features.index(feature) if feature in result['labels'] else -1
                             if idx >= 0 and idx < len(result['scores']):
                                 print(f"  {feature:<{max_label_len}} : {result['scores'][idx]:.4f}")
@@ -325,7 +323,6 @@ class ZeroShotClassifier(Extractor):
         segment_idx = 0
         
         for text_idx, num_segments in enumerate(text_segment_counts):
-            # Initialize scores dict like original
             text_scores = {label: [] for label in features}
             text_segments = []
             
