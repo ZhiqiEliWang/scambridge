@@ -289,11 +289,12 @@ class ERTrainer(Trainer):
             model, inputs, prediction_loss_only, ignore_keys
         )
     
-    def log(self, logs, **kwargs):
+    def log(self, logs, start_time=None):
         """
-        Override log method to add wandb logging
+        Override log method to add wandb logging while matching base signature.
         """
-        super().log(logs, **kwargs)
+        # Call parent with expected positional args
+        super().log(logs, start_time)
         
         # Log to wandb if available
         if wandb.run is not None:
