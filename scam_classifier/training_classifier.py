@@ -115,8 +115,6 @@ class ScamClassifier(torch.nn.Module):
         if labels is not None:
             loss_fct = CrossEntropyLoss()
             task_loss = loss_fct(logits.view(-1, self.num_labels), labels.view(-1).long())
-            
-            # Always store task loss for tracking
             self.last_task_loss = task_loss.item()
             
         # Compute ER loss if feature_score is available
