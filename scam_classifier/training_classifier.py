@@ -302,8 +302,9 @@ class ERTrainer(Trainer):
                     self._eval_er_losses = []
                 self._eval_task_losses.append(float(model.last_task_loss))
                 self._eval_er_losses.append(float(model.last_er_loss))
-        except Exception:
-            pass
+        except Exception as e:
+            # Log the error instead of silently passing
+            print(f"Warning: Failed to collect eval losses: {e}")
         
         return result
     
@@ -337,16 +338,12 @@ class ERTrainer(Trainer):
         metrics = super().evaluate(eval_dataset=eval_dataset, ignore_keys=ignore_keys, metric_key_prefix=metric_key_prefix)
         
         # Append aggregated losses if any were collected
-        if getattr(self, '_eval_task_losses', None):
-            metrics[f"{metric_key_prefix}_task_loss"] = float(sum(self._eval_task_losses) / max(1, len(self._eval_task_losses)))
-        if getattr(self, '_eval_er_losses', None):
-            metrics[f"{metric_key_prefix}_er_loss"] = float(sum(self._eval_er_losses) / max(1, len(self._eval_er_losses)))
+        if len(self._eval_task_losses) > 0:
+            metrics[f"{metric_key_prefix}_task_loss"] = float(sum(self._eval_task_losses) / len(self._eval_task_losses))
+        if len(self._eval_er_losses) > 0:
+            metrics[f"{metric_key_prefix}_er_loss"] = float(sum(self._eval_er_losses) / len(self._eval_er_losses))
         
         return metrics
-        
-        # Log to wandb if available
-        if wandb.run is not None:
-            wandb.log(logs)
     
 @dataclass
 class DataCollatorWithPaddingAndFeatureScore:
