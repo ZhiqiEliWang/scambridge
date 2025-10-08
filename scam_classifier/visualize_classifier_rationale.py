@@ -7,6 +7,7 @@ from typing import List, Optional
 import numpy as np
 import torch
 import matplotlib.pyplot as plt
+import seaborn as sns
 
 from transformers import AutoTokenizer
 
@@ -50,33 +51,53 @@ def visualize_token_attentions(
     attn: np.ndarray,
     output_path: str,
     title: Optional[str] = None,
+    max_tokens_per_line: int = 20,
 ) -> None:
+    sns.set_context("paper")
     attn = np.asarray(attn, dtype=np.float64)
     if attn.size > 0 and float(attn.sum()) > 0.0:
         attn = attn / (attn.sum() + 1e-8)
     else:
         attn = np.zeros(len(tokens), dtype=np.float64)
 
-    fig, ax = plt.subplots(figsize=(min(20, 0.35 * len(tokens) + 4), 2))
+    # Calculate number of lines needed
+    num_lines = (len(tokens) + max_tokens_per_line - 1) // max_tokens_per_line
+    fig_height = max(2, num_lines * 0.8)
+    
+    fig, ax = plt.subplots(figsize=(12, fig_height))
     ax.axis('off')
 
     cmap = plt.get_cmap('Reds')
     max_attn = float(attn.max()) if attn.size > 0 else 1.0
-    x = 0.0
-    for tok, a in zip(tokens, attn):
+    
+    # Plot tokens with line wrapping
+    for i, (tok, a) in enumerate(zip(tokens, attn)):
+        line_idx = i // max_tokens_per_line
+        col_idx = i % max_tokens_per_line
+        
+        # Calculate position
+        x = col_idx * 0.08  # Reduced spacing between words
+        y = 1.0 - (line_idx + 1) * (1.0 / num_lines)  # Start from top
+        
         color = cmap(a / (max_attn + 1e-8)) if max_attn > 0 else (1, 1, 1, 1)
         ax.text(
             x,
-            0.5,
+            y,
             tok.replace("##", ""),
-            fontsize=12,
-            bbox=dict(facecolor=color, edgecolor='none', pad=1.5),
+            fontsize=10,
+            bbox=dict(facecolor=color, edgecolor='none', pad=0.3),
+            ha='left',
+            va='center',
         )
-        x += max(0.2, 0.012 * max(6, len(tok)))
 
     if title:
-        plt.title(title)
-    plt.savefig(output_path, bbox_inches="tight", dpi=160)
+        plt.title(title, fontsize=12, pad=20)
+    
+    # Set axis limits
+    ax.set_xlim(-0.02, max_tokens_per_line * 0.08)
+    ax.set_ylim(0, 1.1)
+    
+    plt.savefig(output_path, bbox_inches="tight", dpi=300, format='pdf')
     plt.close(fig)
 
 
@@ -86,20 +107,36 @@ def plot_feature_heatmap(
     scores: np.ndarray,
     output_path: str,
 ) -> None:
-    fig, ax = plt.subplots(
-        figsize=(min(16, 0.7 * len(features) + 4), min(10, 0.6 * len(sentences) + 2))
+    sns.set_context("paper")
+    
+    # Create a more compact figure
+    fig_width = min(12, 0.4 * len(features) + 4)
+    fig_height = min(8, 0.3 * len(sentences) + 2)
+    
+    fig, ax = plt.subplots(figsize=(fig_width, fig_height))
+    
+    # Use seaborn heatmap for better styling
+    sns.heatmap(
+        scores,
+        xticklabels=[f"{i}:{f}" for i, f in enumerate(features)],
+        yticklabels=[s[:50] + ("..." if len(s) > 50 else "") for s in sentences],
+        cmap="Blues",
+        vmin=0,
+        vmax=1,
+        cbar_kws={'label': 'Score'},
+        ax=ax
     )
-    im = ax.imshow(scores, aspect="auto", cmap="Blues", vmin=0, vmax=1)
-    ax.set_xticks(range(len(features)))
-    ax.set_xticklabels([f"{i}:{f}" for i, f in enumerate(features)], rotation=45, ha='right')
-    ax.set_yticks(range(len(sentences)))
-    ax.set_yticklabels([s[:70] + ("..." if len(s) > 70 else "") for s in sentences])
-    ax.set_xlabel("Features")
-    ax.set_ylabel("Sentences")
-    ax.set_title("Zero-shot feature scores per sentence")
-    fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04, label="score")
+    
+    ax.set_xlabel("Features", fontsize=10)
+    ax.set_ylabel("Sentences", fontsize=10)
+    ax.set_title("Zero-shot feature scores per sentence", fontsize=12, pad=20)
+    
+    # Rotate x-axis labels for better readability
+    plt.xticks(rotation=45, ha='right')
+    plt.yticks(rotation=0)
+    
     plt.tight_layout()
-    plt.savefig(output_path, bbox_inches="tight", dpi=160)
+    plt.savefig(output_path, bbox_inches="tight", dpi=300, format='pdf')
     plt.close(fig)
 
 
@@ -163,10 +200,10 @@ def run(
     print("Saved:", attn_json_path)
 
     # Save attention visualization
-    attn_png_path = os.path.join(out_dir, "token_attentions.png")
+    attn_pdf_path = os.path.join(out_dir, "token_attentions.pdf")
     title = f"Prediction: {pred_name} (p_scam={probs[1]:.3f})"
-    visualize_token_attentions(tokens, (cls_attn if cls_attn is not None else np.zeros(len(tokens))), attn_png_path, title)
-    print("Saved:", attn_png_path)
+    visualize_token_attentions(tokens, (cls_attn if cls_attn is not None else np.zeros(len(tokens))), attn_pdf_path, title)
+    print("Saved:", attn_pdf_path)
 
     # Zero-shot feature analysis
     print(f"Running zero-shot feature analysis with '{feature_extractor}'...")
@@ -183,7 +220,7 @@ def run(
     scores_mat = np.array([sc for _, sc in zs_results], dtype=np.float64)
 
     # Save heatmap
-    heatmap_path = os.path.join(out_dir, "feature_heatmap.png")
+    heatmap_path = os.path.join(out_dir, "feature_heatmap.pdf")
     plot_feature_heatmap(sentences, features, scores_mat, heatmap_path)
     print("Saved:", heatmap_path)
 
