@@ -296,7 +296,7 @@ class ZeroShotClassifier(Extractor):
         all_segments = []
         text_segment_counts = []
         
-        for text_idx, text in enumerate(texts):
+        for text_idx, text in tqdm(enumerate(texts), desc="Partitioning text into sentences"):
             if chunk_size > 0:
                 step_size = max(1, chunk_size - overlap_size)
                 text_list = [text[i:i+chunk_size] for i in range(0, len(text), step_size)]
