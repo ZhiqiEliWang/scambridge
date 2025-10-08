@@ -51,98 +51,103 @@ def visualize_token_attentions(
     attn: np.ndarray,
     output_path: str,
     title: Optional[str] = None,
+    width: float = 12,
 ) -> None:
     """
-    Visualize token attentions as naturally flowing highlighted text.
+    Create a natural-looking text visualization with attention-based highlighting.
     """
-    # Normalize attention
+    # Normalize attention values
     attn = np.asarray(attn, dtype=np.float64)
     if attn.size > 0 and float(attn.sum()) > 0.0:
         attn = attn / (attn.sum() + 1e-8)
     else:
         attn = np.zeros(len(tokens), dtype=np.float64)
     
-    # Merge subword tokens into words
-    words = []
-    word_attentions = []
-    current_word = ""
-    current_attn = 0.0
-    
-    for tok, a in zip(tokens, attn):
-        clean_tok = tok.replace("##", "")
-        if tok.startswith("##"):
-            current_word += clean_tok
-            current_attn = max(current_attn, a)
-        else:
-            if current_word:
-                words.append(current_word)
-                word_attentions.append(current_attn)
-            current_word = clean_tok
-            current_attn = a
-    
-    if current_word:
-        words.append(current_word)
-        word_attentions.append(current_attn)
-    
-    word_attentions = np.array(word_attentions)
-    max_attn = word_attentions.max() if len(word_attentions) > 0 else 1.0
+    max_attn = float(attn.max()) if attn.size > 0 else 1.0
+    attn_normalized = attn / (max_attn + 1e-8) if max_attn > 0 else attn
     
     # Create figure
-    fig = plt.figure(figsize=(14, 8))
-    
-    # Add colorbar at the top
-    cbar_ax = fig.add_axes([0.15, 0.92, 0.7, 0.02])
-    cmap = plt.get_cmap('YlOrRd')
-    norm = plt.Normalize(vmin=0, vmax=max_attn)
-    cb = plt.colorbar(plt.cm.ScalarMappable(norm=norm, cmap=cmap),
-                      cax=cbar_ax, orientation='horizontal')
-    cb.set_label('Attention Weight', fontsize=11)
-    
-    # Main text area
-    ax = fig.add_axes([0.05, 0.05, 0.9, 0.82])
+    fig, ax = plt.subplots(figsize=(width, 6))
     ax.axis('off')
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
     
-    # Layout parameters
-    x, y = 0.02, 0.95
-    line_height = 0.08
-    word_spacing = 0.008
+    # Font settings
+    font_size = 11
+    line_height = 0.04
+    char_width = 0.0065  # approximate character width
+    margin = 0.05
     
-    for word, att in zip(words, word_attentions):
-        # Estimate word width
-        word_width = len(word) * 0.011 + 0.015
-        
-        # Wrap to next line if needed
-        if x + word_width > 0.98:
-            x = 0.02
-            y -= line_height
+    # Color map
+    cmap = plt.get_cmap('Reds')
+    
+    # Process tokens and create flowing text
+    x, y = margin, 0.95
+    max_x = 1 - margin
+    
+    patches = []
+    
+    for i, (token, att) in enumerate(zip(tokens, attn_normalized)):
+        # Clean token
+        text = token.replace("##", "")
+        if not text.strip():
+            continue
             
-            # Check if we need more vertical space
-            if y < 0.05:
-                break
+        # Estimate token width
+        token_width = len(text) * char_width + 0.01
         
-        # Color based on attention
-        color = cmap(att / (max_attn + 1e-8)) if max_attn > 0 else (1, 1, 1)
+        # Check if we need to wrap to next line
+        if x + token_width > max_x and x > margin:
+            x = margin
+            y -= line_height
         
-        # Draw word
-        ax.text(x, y, word,
-                fontsize=12,
-                bbox=dict(
-                    facecolor=color,
-                    edgecolor='none',
-                    alpha=0.85,
-                    pad=3,
-                    boxstyle='round,pad=0.3'
-                ),
-                ha='left',
-                va='top')
+        # Get color based on attention
+        if att > 0:
+            color = cmap(att)
+        else:
+            color = (1, 1, 1, 1)  # white for zero attention
         
-        x += word_width + word_spacing
+        # Create background rectangle for this token
+        rect = mpatches.Rectangle(
+            (x - 0.002, y - 0.015), 
+            token_width, 
+            0.035,
+            facecolor=color,
+            edgecolor='none',
+            zorder=1
+        )
+        patches.append(rect)
+        
+        # Add text
+        ax.text(
+            x, y, text,
+            fontsize=font_size,
+            ha='left',
+            va='baseline',
+            family='monospace',
+            zorder=2
+        )
+        
+        # Move x position for next token
+        x += token_width + 0.003  # small space between tokens
     
-    # Add title
+    # Add all patches
+    for patch in patches:
+        ax.add_patch(patch)
+    
+    # Add title if provided
     if title:
-        fig.suptitle(title, fontsize=14, fontweight='bold', y=0.98)
+        ax.text(0.5, 0.98, title, 
+                fontsize=13, fontweight='bold',
+                ha='center', va='top',
+                transform=ax.transAxes)
+    
+    # Add colorbar legend
+    sm = plt.cm.ScalarMappable(cmap=cmap, norm=plt.Normalize(vmin=0, vmax=max_attn))
+    sm.set_array([])
+    cbar = plt.colorbar(sm, ax=ax, orientation='horizontal', 
+                       pad=0.02, aspect=40, shrink=0.8)
+    cbar.set_label('Attention Weight', fontsize=10)
     
     plt.savefig(output_path, bbox_inches="tight", dpi=300, format='pdf')
     plt.close(fig)
