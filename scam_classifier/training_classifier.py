@@ -211,12 +211,25 @@ class ScamClassifier(torch.nn.Module):
     def save_pretrained(self, save_directory):
         """Save the model."""
         os.makedirs(save_directory, exist_ok=True)
-        # Save the base model
+        
+        # Save the base model first
         self.base_model.save_pretrained(save_directory)
+        
         # Save the custom classifier head
         torch.save(self.classifier.state_dict(), os.path.join(save_directory, "classifier.pt"))
-        # Save custom config
-        self.config.save_pretrained(save_directory)
+        
+        # Update config with custom attributes and save
+        # Important: Don't overwrite the config.json, just update it
+        import json
+        config_path = os.path.join(save_directory, "config.json")
+        if os.path.exists(config_path):
+            with open(config_path, 'r') as f:
+                config_dict = json.load(f)
+            # Add our custom fields
+            config_dict['lambda_er'] = self.lambda_er
+            config_dict['attribution_type'] = self.attribution_type
+            with open(config_path, 'w') as f:
+                json.dump(config_dict, f, indent=2)
         
     @classmethod
     def from_pretrained(cls, save_directory, **kwargs):
@@ -339,6 +352,24 @@ class ERTrainer(Trainer):
             metrics[f"{metric_key_prefix}_er_loss"] = float(sum(self._eval_er_losses) / len(self._eval_er_losses))
         
         return metrics
+        
+
+    def save_model(self, output_dir=None, _internal_call=False):
+        """
+        Override save_model to use our custom save_pretrained method.
+        """
+        if output_dir is None:
+            output_dir = self.args.output_dir
+        
+        # Use our custom save_pretrained method
+        self.model.save_pretrained(output_dir)
+        
+        # Save tokenizer if available
+        if self.tokenizer is not None:
+            self.tokenizer.save_pretrained(output_dir)
+        
+        # Save training args
+        torch.save(self.args, os.path.join(output_dir, "training_args.bin"))
     
 @dataclass
 class DataCollatorWithPaddingAndFeatureScore:
