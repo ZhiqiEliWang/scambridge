@@ -53,114 +53,77 @@ def visualize_token_attentions(
     title: Optional[str] = None,
 ) -> None:
     """
-    Create a clean, document-style visualization with highlighted words.
+    Minimalist visualization: tokens with attention bars underneath.
     """
-    import textwrap
-    
-    # Normalize
+    # Process tokens
     attn = np.asarray(attn, dtype=np.float64)
-    if attn.size > 0 and attn.sum() > 0:
+    if attn.sum() > 0:
         attn = attn / attn.sum()
     
-    # Reconstruct text with attention
-    text_parts = []
-    attentions = []
-    current_word = ""
-    current_att = 0.0
+    # Merge subwords
+    words, word_attn = [], []
+    current_word, current_att = "", 0.0
     
     for tok, a in zip(tokens, attn):
-        if tok in ['[CLS]', '[SEP]', '[PAD]']:
+        if tok in ['[CLS]', '[SEP]']:
             continue
-        
         clean_tok = tok.replace("##", "")
         if tok.startswith("##"):
             current_word += clean_tok
             current_att = max(current_att, a)
         else:
             if current_word:
-                text_parts.append(current_word)
-                attentions.append(current_att)
-            current_word = clean_tok
-            current_att = a
+                words.append(current_word)
+                word_attn.append(current_att)
+            current_word, current_att = clean_tok, a
     
     if current_word:
-        text_parts.append(current_word)
-        attentions.append(current_att)
+        words.append(current_word)
+        word_attn.append(current_att)
     
-    attentions = np.array(attentions)
-    max_att = attentions.max() if len(attentions) > 0 else 1.0
+    word_attn = np.array(word_attn)
     
-    # Create figure with better proportions
-    fig, ax = plt.subplots(figsize=(12, 6))
-    ax.set_xlim(0, 1)
-    ax.set_ylim(0, 1)
+    # Create visualization
+    fig, ax = plt.subplots(figsize=(14, 6))
     ax.axis('off')
     
-    cmap = plt.get_cmap('RdYlBu_r')  # Red = high attention, Blue = low
+    # Parameters
+    words_per_line = 12
+    num_lines = (len(words) + words_per_line - 1) // words_per_line
     
-    # Flowing text layout
-    x, y = 0.03, 0.92
-    max_width = 0.94
-    line_spacing = 0.06
+    cmap = plt.get_cmap('Reds')
+    max_att = word_attn.max() if len(word_attn) > 0 else 1.0
     
-    for word, att in zip(text_parts, attentions):
-        # Estimate width
-        char_width = 0.0095
-        word_width = len(word) * char_width + 0.02
+    for i, (word, att) in enumerate(zip(words, word_attn)):
+        line = i // words_per_line
+        col = i % words_per_line
         
-        # New line if needed
-        if x + word_width > max_width:
-            x = 0.03
-            y -= line_spacing
+        x = col / words_per_line
+        y = 1 - (line / num_lines) - 0.1
         
-        # Skip if off page
-        if y < 0.05:
-            break
+        # Draw word
+        ax.text(x, y + 0.02, word,
+                ha='left', va='bottom',
+                fontsize=11,
+                fontweight='bold' if att > max_att * 0.7 else 'normal')
         
-        # Get color
-        norm_att = att / (max_att + 1e-8) if max_att > 0 else 0
-        color = cmap(norm_att)
+        # Draw attention bar
+        bar_height = 0.015
+        bar_width = min(0.08, 0.9 / words_per_line)
+        color = cmap(att / (max_att + 1e-8))
         
-        # Higher attention = darker text
-        text_weight = 'bold' if norm_att > 0.7 else 'normal'
-        
-        # Draw
-        ax.text(x, y, word,
-                fontsize=13,
-                fontweight=text_weight,
-                bbox=dict(
-                    boxstyle='round,pad=0.4',
-                    facecolor=color,
-                    edgecolor='gray' if norm_att > 0.5 else 'lightgray',
-                    alpha=0.7,
-                    linewidth=0.5
-                ),
-                va='top',
-                ha='left')
-        
-        x += word_width + 0.012
-    
-    # Add legend
-    legend_y = 0.02
-    legend_x = 0.03
-    
-    for i, (label, val) in enumerate([('Low', 0.2), ('Medium', 0.5), ('High', 0.8)]):
-        color = cmap(val)
-        ax.add_patch(plt.Rectangle((legend_x + i*0.12, legend_y), 0.08, 0.03,
-                                   facecolor=color, edgecolor='gray', alpha=0.7))
-        ax.text(legend_x + i*0.12 + 0.04, legend_y + 0.015, label,
-               ha='center', va='center', fontsize=9)
-    
-    ax.text(legend_x - 0.01, legend_y + 0.015, 'Attention:',
-           ha='right', va='center', fontsize=9, fontweight='bold')
+        rect = plt.Rectangle((x, y), bar_width, bar_height,
+                            facecolor=color, edgecolor='none', alpha=0.8)
+        ax.add_patch(rect)
     
     if title:
-        ax.text(0.5, 0.98, title, ha='center', va='top',
-               fontsize=14, fontweight='bold',
-               transform=ax.transAxes)
+        plt.title(title, fontsize=14, pad=20, fontweight='bold')
+    
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
     
     plt.tight_layout()
-    plt.savefig(output_path, bbox_inches="tight", dpi=300, format='pdf')
+    plt.savefig(output_path, bbox_inches="tight", dpi=300)
     plt.close()
 
 
