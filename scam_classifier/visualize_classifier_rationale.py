@@ -107,8 +107,10 @@ def visualize_token_attentions(
         else:
             color = (1, 1, 1, 1)  # white for zero attention
         
+        from matplotlib.patches import Rectangle
+        
         # Create background rectangle for this token
-        rect = mpatches.Rectangle(
+        rect = Rectangle(
             (x - 0.002, y - 0.015), 
             token_width, 
             0.035,
