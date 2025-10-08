@@ -53,78 +53,99 @@ def visualize_token_attentions(
     title: Optional[str] = None,
 ) -> None:
     """
-    Minimalist visualization: tokens with attention bars underneath.
+    Visualize token attentions as naturally flowing highlighted text.
     """
-    # Process tokens
+    # Normalize attention
     attn = np.asarray(attn, dtype=np.float64)
-    if attn.sum() > 0:
-        attn = attn / attn.sum()
+    if attn.size > 0 and float(attn.sum()) > 0.0:
+        attn = attn / (attn.sum() + 1e-8)
+    else:
+        attn = np.zeros(len(tokens), dtype=np.float64)
     
-    # Merge subwords
-    words, word_attn = [], []
-    current_word, current_att = "", 0.0
+    # Merge subword tokens into words
+    words = []
+    word_attentions = []
+    current_word = ""
+    current_attn = 0.0
     
     for tok, a in zip(tokens, attn):
-        if tok in ['[CLS]', '[SEP]']:
-            continue
         clean_tok = tok.replace("##", "")
         if tok.startswith("##"):
             current_word += clean_tok
-            current_att = max(current_att, a)
+            current_attn = max(current_attn, a)
         else:
             if current_word:
                 words.append(current_word)
-                word_attn.append(current_att)
-            current_word, current_att = clean_tok, a
+                word_attentions.append(current_attn)
+            current_word = clean_tok
+            current_attn = a
     
     if current_word:
         words.append(current_word)
-        word_attn.append(current_att)
+        word_attentions.append(current_attn)
     
-    word_attn = np.array(word_attn)
+    word_attentions = np.array(word_attentions)
+    max_attn = word_attentions.max() if len(word_attentions) > 0 else 1.0
     
-    # Create visualization
-    fig, ax = plt.subplots(figsize=(14, 6))
+    # Create figure
+    fig = plt.figure(figsize=(14, 8))
+    
+    # Add colorbar at the top
+    cbar_ax = fig.add_axes([0.15, 0.92, 0.7, 0.02])
+    cmap = plt.get_cmap('YlOrRd')
+    norm = plt.Normalize(vmin=0, vmax=max_attn)
+    cb = plt.colorbar(plt.cm.ScalarMappable(norm=norm, cmap=cmap),
+                      cax=cbar_ax, orientation='horizontal')
+    cb.set_label('Attention Weight', fontsize=11)
+    
+    # Main text area
+    ax = fig.add_axes([0.05, 0.05, 0.9, 0.82])
     ax.axis('off')
-    
-    # Parameters
-    words_per_line = 12
-    num_lines = (len(words) + words_per_line - 1) // words_per_line
-    
-    cmap = plt.get_cmap('Reds')
-    max_att = word_attn.max() if len(word_attn) > 0 else 1.0
-    
-    for i, (word, att) in enumerate(zip(words, word_attn)):
-        line = i // words_per_line
-        col = i % words_per_line
-        
-        x = col / words_per_line
-        y = 1 - (line / num_lines) - 0.1
-        
-        # Draw word
-        ax.text(x, y + 0.02, word,
-                ha='left', va='bottom',
-                fontsize=11,
-                fontweight='bold' if att > max_att * 0.7 else 'normal')
-        
-        # Draw attention bar
-        bar_height = 0.015
-        bar_width = min(0.08, 0.9 / words_per_line)
-        color = cmap(att / (max_att + 1e-8))
-        
-        rect = plt.Rectangle((x, y), bar_width, bar_height,
-                            facecolor=color, edgecolor='none', alpha=0.8)
-        ax.add_patch(rect)
-    
-    if title:
-        plt.title(title, fontsize=14, pad=20, fontweight='bold')
-    
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
     
-    plt.tight_layout()
-    plt.savefig(output_path, bbox_inches="tight", dpi=300)
-    plt.close()
+    # Layout parameters
+    x, y = 0.02, 0.95
+    line_height = 0.08
+    word_spacing = 0.008
+    
+    for word, att in zip(words, word_attentions):
+        # Estimate word width
+        word_width = len(word) * 0.011 + 0.015
+        
+        # Wrap to next line if needed
+        if x + word_width > 0.98:
+            x = 0.02
+            y -= line_height
+            
+            # Check if we need more vertical space
+            if y < 0.05:
+                break
+        
+        # Color based on attention
+        color = cmap(att / (max_attn + 1e-8)) if max_attn > 0 else (1, 1, 1)
+        
+        # Draw word
+        ax.text(x, y, word,
+                fontsize=12,
+                bbox=dict(
+                    facecolor=color,
+                    edgecolor='none',
+                    alpha=0.85,
+                    pad=3,
+                    boxstyle='round,pad=0.3'
+                ),
+                ha='left',
+                va='top')
+        
+        x += word_width + word_spacing
+    
+    # Add title
+    if title:
+        fig.suptitle(title, fontsize=14, fontweight='bold', y=0.98)
+    
+    plt.savefig(output_path, bbox_inches="tight", dpi=300, format='pdf')
+    plt.close(fig)
 
 
 def plot_feature_heatmap(
