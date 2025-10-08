@@ -108,6 +108,7 @@ def run(
     model_path: str,
     features: List[str],
     out_dir: str,
+    feature_extractor: str,
 ) -> None:
     os.makedirs(out_dir, exist_ok=True)
     device = pick_device()
@@ -168,8 +169,8 @@ def run(
     print("Saved:", attn_png_path)
 
     # Zero-shot feature analysis
-    print("Running zero-shot feature analysis with 'deberta_nli_ft'...")
-    extractor = ZeroShotClassifier("deberta_nli_ft")
+    print(f"Running zero-shot feature analysis with '{feature_extractor}'...")
+    extractor = ZeroShotClassifier(feature_extractor)
     zs_results = extractor.extract_features(
         text,
         features,
@@ -200,6 +201,7 @@ def parse_args() -> argparse.Namespace:
     src.add_argument("--text", type=str, help="Input text to analyze")
     src.add_argument("--text-file", type=str, help="Path to a text file to analyze")
     p.add_argument("--model-path", type=str, default=DEFAULT_MODEL_PATH, help="Path to saved classifier model directory")
+    p.add_argument("--feature-extractor", type=str, default="models/deberta_nli_ft", help="Feature extractor model name")
     p.add_argument("--out-dir", type=str, default="results/visualize_single", help="Directory to save outputs")
     p.add_argument("--features", type=str, nargs="*", default=DEFAULT_FEATURES, help="List of feature labels for zero-shot analysis")
     return p.parse_args()
@@ -218,6 +220,7 @@ def main() -> None:
         model_path=args.model_path,
         features=args.features,
         out_dir=args.out_dir,
+        feature_extractor=args.feature_extractor,
     )
 
 
