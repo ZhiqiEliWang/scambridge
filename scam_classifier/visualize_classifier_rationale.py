@@ -51,93 +51,117 @@ def visualize_token_attentions(
     attn: np.ndarray,
     output_path: str,
     title: Optional[str] = None,
-    max_tokens_per_line: int = 15,  # Reduced for better readability
 ) -> None:
-    sns.set_context("paper")
+    """
+    Create a clean, document-style visualization with highlighted words.
+    """
+    import textwrap
+    
+    # Normalize
     attn = np.asarray(attn, dtype=np.float64)
-    if attn.size > 0 and float(attn.sum()) > 0.0:
-        attn = attn / (attn.sum() + 1e-8)
-    else:
-        attn = np.zeros(len(tokens), dtype=np.float64)
-
-    # Calculate number of lines needed
-    num_lines = (len(tokens) + max_tokens_per_line - 1) // max_tokens_per_line
-    fig_height = max(3, num_lines * 1.2)  # Increased height per line
+    if attn.size > 0 and attn.sum() > 0:
+        attn = attn / attn.sum()
     
-    fig, ax = plt.subplots(figsize=(14, fig_height))
-    ax.axis('off')
-
-    # Better colormap - use viridis or RdYlGn_r for better contrast
-    cmap = plt.get_cmap('YlOrRd')
-    max_attn = float(attn.max()) if attn.size > 0 else 1.0
+    # Reconstruct text with attention
+    text_parts = []
+    attentions = []
+    current_word = ""
+    current_att = 0.0
     
-    # Track x position for dynamic spacing
-    current_x = 0.05
-    current_line = 0
-    line_y_positions = {}
-    
-    for i, (tok, a) in enumerate(zip(tokens, attn)):
-        # Clean token text
-        display_tok = tok.replace("##", "")
+    for tok, a in zip(tokens, attn):
+        if tok in ['[CLS]', '[SEP]', '[PAD]']:
+            continue
         
-        # Estimate token width (rough approximation)
-        tok_width = len(display_tok) * 0.012 + 0.02  # Base width + padding
-        
-        # Check if we need to wrap to next line
-        if current_x + tok_width > 0.95 or i % max_tokens_per_line == 0:
-            if i > 0:
-                current_line += 1
-            current_x = 0.05
-        
-        # Calculate y position
-        y = 0.95 - (current_line * 0.12)  # More vertical spacing
-        
-        # Get color based on attention
-        if max_attn > 0:
-            color_val = a / (max_attn + 1e-8)
-            color = cmap(color_val)
+        clean_tok = tok.replace("##", "")
+        if tok.startswith("##"):
+            current_word += clean_tok
+            current_att = max(current_att, a)
         else:
-            color = (1, 1, 1, 1)
-        
-        # Draw token with better styling
-        ax.text(
-            current_x,
-            y,
-            display_tok,
-            fontsize=11,
-            bbox=dict(
-                facecolor=color,
-                edgecolor='gray' if color_val > 0.3 else 'lightgray',
-                alpha=0.8,
-                pad=4,  # Increased padding
-                boxstyle='round,pad=0.4'  # Rounded corners
-            ),
-            ha='left',
-            va='center',
-            fontweight='bold' if color_val > 0.5 else 'normal',
-        )
-        
-        # Move x position for next token
-        current_x += tok_width + 0.01  # Add gap between tokens
-
-    # Add title
-    if title:
-        plt.title(title, fontsize=14, pad=30, fontweight='bold')
+            if current_word:
+                text_parts.append(current_word)
+                attentions.append(current_att)
+            current_word = clean_tok
+            current_att = a
     
-    # Add colorbar legend
-    sm = plt.cm.ScalarMappable(cmap=cmap, norm=plt.Normalize(vmin=0, vmax=max_attn))
-    sm.set_array([])
-    cbar = plt.colorbar(sm, ax=ax, orientation='horizontal', 
-                        pad=0.02, aspect=40, shrink=0.6)
-    cbar.set_label('Attention Weight', fontsize=10)
+    if current_word:
+        text_parts.append(current_word)
+        attentions.append(current_att)
     
-    # Set axis limits
+    attentions = np.array(attentions)
+    max_att = attentions.max() if len(attentions) > 0 else 1.0
+    
+    # Create figure with better proportions
+    fig, ax = plt.subplots(figsize=(12, 6))
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
+    ax.axis('off')
+    
+    cmap = plt.get_cmap('RdYlBu_r')  # Red = high attention, Blue = low
+    
+    # Flowing text layout
+    x, y = 0.03, 0.92
+    max_width = 0.94
+    line_spacing = 0.06
+    
+    for word, att in zip(text_parts, attentions):
+        # Estimate width
+        char_width = 0.0095
+        word_width = len(word) * char_width + 0.02
+        
+        # New line if needed
+        if x + word_width > max_width:
+            x = 0.03
+            y -= line_spacing
+        
+        # Skip if off page
+        if y < 0.05:
+            break
+        
+        # Get color
+        norm_att = att / (max_att + 1e-8) if max_att > 0 else 0
+        color = cmap(norm_att)
+        
+        # Higher attention = darker text
+        text_weight = 'bold' if norm_att > 0.7 else 'normal'
+        
+        # Draw
+        ax.text(x, y, word,
+                fontsize=13,
+                fontweight=text_weight,
+                bbox=dict(
+                    boxstyle='round,pad=0.4',
+                    facecolor=color,
+                    edgecolor='gray' if norm_att > 0.5 else 'lightgray',
+                    alpha=0.7,
+                    linewidth=0.5
+                ),
+                va='top',
+                ha='left')
+        
+        x += word_width + 0.012
+    
+    # Add legend
+    legend_y = 0.02
+    legend_x = 0.03
+    
+    for i, (label, val) in enumerate([('Low', 0.2), ('Medium', 0.5), ('High', 0.8)]):
+        color = cmap(val)
+        ax.add_patch(plt.Rectangle((legend_x + i*0.12, legend_y), 0.08, 0.03,
+                                   facecolor=color, edgecolor='gray', alpha=0.7))
+        ax.text(legend_x + i*0.12 + 0.04, legend_y + 0.015, label,
+               ha='center', va='center', fontsize=9)
+    
+    ax.text(legend_x - 0.01, legend_y + 0.015, 'Attention:',
+           ha='right', va='center', fontsize=9, fontweight='bold')
+    
+    if title:
+        ax.text(0.5, 0.98, title, ha='center', va='top',
+               fontsize=14, fontweight='bold',
+               transform=ax.transAxes)
     
     plt.tight_layout()
     plt.savefig(output_path, bbox_inches="tight", dpi=300, format='pdf')
-    plt.close(fig)
+    plt.close()
 
 
 def plot_feature_heatmap(
