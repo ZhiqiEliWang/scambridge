@@ -51,7 +51,7 @@ def visualize_token_attentions(
     attn: np.ndarray,
     output_path: str,
     title: Optional[str] = None,
-    max_tokens_per_line: int = 20,
+    max_tokens_per_line: int = 15,  # Reduced for better readability
 ) -> None:
     sns.set_context("paper")
     attn = np.asarray(attn, dtype=np.float64)
@@ -62,41 +62,80 @@ def visualize_token_attentions(
 
     # Calculate number of lines needed
     num_lines = (len(tokens) + max_tokens_per_line - 1) // max_tokens_per_line
-    fig_height = max(2, num_lines * 0.8)
+    fig_height = max(3, num_lines * 1.2)  # Increased height per line
     
-    fig, ax = plt.subplots(figsize=(12, fig_height))
+    fig, ax = plt.subplots(figsize=(14, fig_height))
     ax.axis('off')
 
-    cmap = plt.get_cmap('Reds')
+    # Better colormap - use viridis or RdYlGn_r for better contrast
+    cmap = plt.get_cmap('YlOrRd')
     max_attn = float(attn.max()) if attn.size > 0 else 1.0
     
-    # Plot tokens with line wrapping
+    # Track x position for dynamic spacing
+    current_x = 0.05
+    current_line = 0
+    line_y_positions = {}
+    
     for i, (tok, a) in enumerate(zip(tokens, attn)):
-        line_idx = i // max_tokens_per_line
-        col_idx = i % max_tokens_per_line
+        # Clean token text
+        display_tok = tok.replace("##", "")
         
-        # Calculate position
-        x = col_idx * 0.08  # Reduced spacing between words
-        y = 1.0 - (line_idx + 1) * (1.0 / num_lines)  # Start from top
+        # Estimate token width (rough approximation)
+        tok_width = len(display_tok) * 0.012 + 0.02  # Base width + padding
         
-        color = cmap(a / (max_attn + 1e-8)) if max_attn > 0 else (1, 1, 1, 1)
+        # Check if we need to wrap to next line
+        if current_x + tok_width > 0.95 or i % max_tokens_per_line == 0:
+            if i > 0:
+                current_line += 1
+            current_x = 0.05
+        
+        # Calculate y position
+        y = 0.95 - (current_line * 0.12)  # More vertical spacing
+        
+        # Get color based on attention
+        if max_attn > 0:
+            color_val = a / (max_attn + 1e-8)
+            color = cmap(color_val)
+        else:
+            color = (1, 1, 1, 1)
+        
+        # Draw token with better styling
         ax.text(
-            x,
+            current_x,
             y,
-            tok.replace("##", ""),
-            fontsize=10,
-            bbox=dict(facecolor=color, edgecolor='none', pad=0.3),
+            display_tok,
+            fontsize=11,
+            bbox=dict(
+                facecolor=color,
+                edgecolor='gray' if color_val > 0.3 else 'lightgray',
+                alpha=0.8,
+                pad=4,  # Increased padding
+                boxstyle='round,pad=0.4'  # Rounded corners
+            ),
             ha='left',
             va='center',
+            fontweight='bold' if color_val > 0.5 else 'normal',
         )
+        
+        # Move x position for next token
+        current_x += tok_width + 0.01  # Add gap between tokens
 
+    # Add title
     if title:
-        plt.title(title, fontsize=12, pad=20)
+        plt.title(title, fontsize=14, pad=30, fontweight='bold')
+    
+    # Add colorbar legend
+    sm = plt.cm.ScalarMappable(cmap=cmap, norm=plt.Normalize(vmin=0, vmax=max_attn))
+    sm.set_array([])
+    cbar = plt.colorbar(sm, ax=ax, orientation='horizontal', 
+                        pad=0.02, aspect=40, shrink=0.6)
+    cbar.set_label('Attention Weight', fontsize=10)
     
     # Set axis limits
-    ax.set_xlim(-0.02, max_tokens_per_line * 0.08)
-    ax.set_ylim(0, 1.1)
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
     
+    plt.tight_layout()
     plt.savefig(output_path, bbox_inches="tight", dpi=300, format='pdf')
     plt.close(fig)
 
