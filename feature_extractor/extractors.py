@@ -1,13 +1,11 @@
-from email.mime import text
 from sentence_transformers import SentenceTransformer
 from typing import List, Tuple
 import torch
 import sys
 import re
-import hydra
-from omegaconf import DictConfig
 from nltk.tokenize.punkt import PunktSentenceTokenizer
 from tqdm import tqdm
+import argparse
 
 def load_embedding_model(model_name):
     if "Qwen3" in model_name:
@@ -52,18 +50,37 @@ def load_classifier_model(model_name):
     return clf
 
 
+class SentencePartitioner():
+    def __init__(self, model_name):
+        self.model_name = model_name
+        if "punkt" in model_name:
+            self.model = PunktSentenceTokenizer()
 
-def partition_into_sentences(text, tokenizer) -> List[str]:
-    """
-    Partition text into sentences.
-    """
+        if "wtp-bert-mini" in model_name:
+            from wtpsplit import WtP
+            self.model = WtP("wtp-bert-mini")
+            if torch.cuda.is_available():
+                self.model.to(torch.device("cuda"))
+            elif torch.backends.mps.is_available():
+                self.model.to(torch.device("mps"))
+            else:
+                self.model.to(torch.device("cpu"))
+        else:
+            raise ValueError(f"Unknown model name: {model_name}")
 
-    # remove all newlines
-    text = text.replace("\n", " ").replace("\r", " ").replace("\\n", " ").replace("\\r", " ")
-    # remove multiple spaces
-    text = re.sub(' +', ' ', text)
-    sentences = tokenizer.tokenize(text)
-    return sentences
+    def partition_into_sentences(self, text, verbose=False) -> List[str]:
+        text = text.replace("\n", " ").replace("\r", " ").replace("\\n", " ").replace("\\r", " ")
+        text = re.sub(' +', ' ', text)
+        if "punkt" in self.model_name:
+            return self.model.tokenize(text)
+        elif "wtp" in self.model_name:
+            return self.model.split(text)
+        else:
+            raise ValueError(f"Unknown model name: {self.model_name}")
+        
+    def __call__(self, text, verbose=False) -> List[str]:
+        return self.partition_into_sentences(text, verbose)
+
 
 
 
@@ -156,6 +173,7 @@ class ZeroShotClassifier(Extractor):
                          feature_description_mapping=None,
                          sentence_partition=False,
                          verbose=False,
+                         sentence_partitioner=None,
                          ) -> List[float] | List[Tuple[str, List[float]]]:
         """
         extract the features from text
@@ -188,8 +206,8 @@ class ZeroShotClassifier(Extractor):
         elif sentence_partition:
             if self.sentence_tokenizer is None:
                 print("Initializing sentence tokenizer to partition text into sentences.")
-                self.sentence_tokenizer = PunktSentenceTokenizer()
-            text_list = partition_into_sentences(text, self.sentence_tokenizer)
+                self.sentence_tokenizer = SentencePartitioner(sentence_partitioner)
+            text_list = self.sentence_tokenizer(text, verbose)
         else:
             text_list = [text]
 
@@ -241,6 +259,7 @@ class ZeroShotClassifier(Extractor):
                                 sentence_partition=True,
                                 batch_size=128,
                                 verbose=False,
+                                sentence_partitioner="punkt",
                                 ) -> List[List[float]] | List[List[Tuple[str, List[float]]]]:
         """
         Extract features from multiple texts in batches for improved performance.
@@ -284,8 +303,8 @@ class ZeroShotClassifier(Extractor):
             elif sentence_partition:
                 if self.sentence_tokenizer is None:
                     print("Initializing sentence tokenizer to partition text into sentences.")
-                    self.sentence_tokenizer = PunktSentenceTokenizer()
-                text_list = partition_into_sentences(text, self.sentence_tokenizer)
+                    self.sentence_tokenizer = SentencePartitioner(sentence_partitioner)
+                text_list = self.sentence_tokenizer(text, verbose)
             else:
                 text_list = [text]
             
@@ -369,11 +388,17 @@ class ZeroShotClassifier(Extractor):
 
 
 
-@hydra.main(config_path="../config/feature_extractor_exp", config_name="config", version_base=None)
-def demo(cfg: DictConfig):
-    # Given a message, iterate through all sentence and print the pt scores for each sentence
-    text = cfg.text
-    extractor = ZeroShotClassifier(cfg.model_name)
+def demo():
+    # Parse command line arguments
+    parser = argparse.ArgumentParser(description="ZeroShotClassifier sentence-level feature extraction demo")
+    parser.add_argument("--text", type=str, required=True, help="Input text to analyze")
+    parser.add_argument("--model_name", type=str, required=True, help="ZeroShotClassifier model name")
+    args = parser.parse_args()
+
+    text = args.text
+    model_name = args.model_name
+
+    extractor = ZeroShotClassifier(model_name)
     pts = [ 
         "Authority and Impersonation",
         "Phantom Riches",
@@ -385,8 +410,16 @@ def demo(cfg: DictConfig):
         "Consistency",
         "Social Proof"
     ]
-    scores = extractor.extract_features(text, pts, aggregation="max", chunk_size=0, sentence_partition=True, verbose=True)
-    
+    output = extractor.extract_features(
+        text, 
+        pts, 
+        aggregation="max", 
+        chunk_size=0, 
+        sentence_partition=True, 
+        verbose=True,
+        sentence_partitioner="wtp-bert-mini"
+    )
+
 
 if __name__ == "__main__":
     demo()

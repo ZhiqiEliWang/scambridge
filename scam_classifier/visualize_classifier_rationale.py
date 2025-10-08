@@ -193,6 +193,7 @@ def run(
     features: List[str],
     out_dir: str,
     feature_extractor: str,
+    sentence_partitioner: str,
 ) -> None:
     os.makedirs(out_dir, exist_ok=True)
     device = pick_device()
@@ -256,12 +257,13 @@ def run(
     print(f"Running zero-shot feature analysis with '{feature_extractor}'...")
     extractor = ZeroShotClassifier(feature_extractor)
     zs_results = extractor.extract_features(
-        text,
-        features,
-        aggregation=None,
-        sentence_partition=True,
-        verbose=False,
-    )
+            text,
+            features,
+            aggregation=None,
+            sentence_partition=True,
+            verbose=False,
+            sentence_partitioner=sentence_partitioner,
+        )
 
     sentences = [s for s, _ in zs_results]
     scores_mat = np.array([sc for _, sc in zs_results], dtype=np.float64)
@@ -288,6 +290,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--feature-extractor", type=str, default="models/deberta_nli_ft", help="Feature extractor model name")
     p.add_argument("--out-dir", type=str, default="results/visualize_single", help="Directory to save outputs")
     p.add_argument("--features", type=str, nargs="*", default=DEFAULT_FEATURES, help="List of feature labels for zero-shot analysis")
+    p.add_argument("--sentence-partitioner", type=str, default="wtp", help="Sentence partitioner to use")
     return p.parse_args()
 
 
@@ -305,6 +308,7 @@ def main() -> None:
         features=args.features,
         out_dir=args.out_dir,
         feature_extractor=args.feature_extractor,
+        sentence_partitioner=args.sentence_partitioner,
     )
 
 

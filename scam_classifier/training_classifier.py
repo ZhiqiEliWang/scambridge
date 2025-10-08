@@ -579,7 +579,8 @@ def main(cfg: DictConfig):
                         dataset=dataset, 
                         features=cfg.features, 
                         save_dir=cfg.feature_extractor.annotated_ds_dir,
-                        batch_size=cfg.feature_extractor.batch_size
+                        batch_size=cfg.feature_extractor.batch_size,
+                        sentence_partitioner=cfg.feature_extractor.sentence_partitioner
                         )
 
     dataset = load_from_disk(cfg.feature_extractor.annotated_ds_dir)

@@ -49,7 +49,8 @@ def annotate_rationale(model: str,
                        dataset: Union[Dataset, DatasetDict], 
                        features: List[str],
                        save_dir: str,
-                       batch_size: int
+                       batch_size: int,
+                       sentence_partitioner: str
                        ) -> Union[Dataset, DatasetDict]:
     """
     Annotate the rationale for each message using ZeroShotClassifier
@@ -74,7 +75,7 @@ def annotate_rationale(model: str,
         for split_name, split_dataset in dataset.items():
             print(f"Annotating {split_name} split...")
             annotated_splits[split_name] = _annotate_single_dataset(
-                extractor, split_dataset, features, batch_size
+                extractor, split_dataset, features, batch_size, sentence_partitioner
             )
         
         # Create new DatasetDict
@@ -91,7 +92,8 @@ def annotate_rationale(model: str,
 def _annotate_single_dataset(extractor: ZeroShotClassifier, 
                              dataset: Dataset, 
                              features: List[str],
-                             batch_size: int) -> Dataset:
+                             batch_size: int,
+                             sentence_partitioner: str) -> Dataset:
     """
     Helper function to annotate a single dataset (without splits)
     
@@ -112,6 +114,7 @@ def _annotate_single_dataset(extractor: ZeroShotClassifier,
         features,
         sentence_partition=True,
         batch_size=batch_size,
+        sentence_partitioner=sentence_partitioner,
     )
     
     # Build lists for new columns
