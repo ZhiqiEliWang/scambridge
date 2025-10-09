@@ -16,7 +16,7 @@ from scam_classifier.training_classifier import ScamClassifier
 from feature_extractor.extractors import ZeroShotClassifier
 
 
-DEFAULT_MODEL_PATH = "outputs/scam_classifier_default"
+DEFAULT_MODEL_PATH = "outputs/scam_classifier_wtp_sentence"
 DEFAULT_FEATURES: List[str] = [
     "Authority and Impersonation",
     "Phantom Riches",
