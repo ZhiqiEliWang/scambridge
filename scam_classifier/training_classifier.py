@@ -127,9 +127,9 @@ class ScamClassifier(torch.nn.Module):
             else:
                 raise ValueError(f"Invalid attribution type: {self.attribution_type}")
             
-            print(f"Attribution: \n{attribution}")
-            print(f"Feature score: \n{feature_score}")
-            print(f"Attention mask: \n{attention_mask}")
+            # print(f"Attribution: \n{attribution}")
+            # print(f"Feature score: \n{feature_score}")
+            # print(f"Attention mask: \n{attention_mask}")
             er_loss = self.compute_er_loss(
                 attribution, feature_score, attention_mask
             )
