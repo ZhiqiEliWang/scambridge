@@ -188,6 +188,10 @@ class ScamClassifier(torch.nn.Module):
         """Compute KL divergence between model attention and rationales."""
         # Ensure rationales is float
         rationales = rationales.float()
+
+        # CRITICAL: Scale attributions by 100 (following Joshi et al. 2022)
+        model_attention = model_attention * 100.0
+        rationales = rationales * 100.0
         
         # Mask out padding tokens
         model_attention = model_attention * attention_mask.float()
@@ -539,7 +543,7 @@ def main(cfg: DictConfig):
             project=cfg.wandb_project,
             config=cfg_dict,
             name=f"scam_classifier_{cfg.model.name}_{cfg.model.lambda_er}",
-            tags=["scam-classifier", "er-loss", cfg.model.attribution_type]
+            tags=[cfg.model.attribution_type, *cfg.wandb_tags]
         )
         
         # Log the Hydra config file as an artifact

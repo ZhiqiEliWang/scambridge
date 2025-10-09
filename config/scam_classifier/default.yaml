@@ -3,13 +3,16 @@ hydra:
     dir: ./hydra_logs/${now:%Y-%m-%d}/${now:%H-%M-%S}
 
 # General configuration
-work_dir: "outputs/scam_classifier_wtp_sentence"
+work_dir: "outputs/scam_classifier_wtp_sentence_ER_Scale"
 
 seed: 42
 use_wandb: true
 wandb_project: "scam-classifier-training"
 wandb_team: "zhiqi_psu"
-
+wandb_tags:
+  - "sentence:wtp"
+  - "top_layer_attn"
+  - "ER_Scale 100"
 
 # Data configuration
 dataset:
@@ -29,9 +32,6 @@ model:
   lambda_er: 1.0 # Weight for the rationale loss (ER loss)
   num_labels: 2
   attribution_type: "top_layer_attn"
-
-
-
 
 # Training configuration
 training:
