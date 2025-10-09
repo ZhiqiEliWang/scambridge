@@ -36,7 +36,7 @@ model:
 # Training configuration
 training:
   output_path: ${work_dir}
-  num_train_epochs: 25
+  num_train_epochs: 3
   per_device_train_batch_size: 8
   per_device_eval_batch_size: 8
   gradient_accumulation_steps: 1
