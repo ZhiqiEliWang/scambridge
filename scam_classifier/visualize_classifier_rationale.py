@@ -40,7 +40,6 @@ def softmax_np(x: np.ndarray) -> np.ndarray:
 def pick_device() -> torch.device:
     if torch.cuda.is_available():
         return torch.device("cuda")
-    # Prefer Apple Metal if available
     elif getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
         return torch.device("mps")
     return torch.device("cpu")
@@ -290,7 +289,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--feature-extractor", type=str, default="models/deberta_nli_ft", help="Feature extractor model name")
     p.add_argument("--out-dir", type=str, default="results/visualize_single", help="Directory to save outputs")
     p.add_argument("--features", type=str, nargs="*", default=DEFAULT_FEATURES, help="List of feature labels for zero-shot analysis")
-    p.add_argument("--sentence-partitioner", type=str, default="wtp", help="Sentence partitioner to use")
+    p.add_argument("--sentence-partitioner", type=str, default="wtp-bert-mini", help="Sentence partitioner to use")
     return p.parse_args()
 
 
