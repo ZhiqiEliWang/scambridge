@@ -163,23 +163,40 @@ class ScamClassifier(torch.nn.Module):
             attentions=outputs.attentions,
         )
     
-    def aggregate_attention(self, attentions, attention_mask, top_layer_only=True):
-        """Aggregate attention across layers and heads."""
-        # Average over all layers and heads
+    def aggregate_attention(self, attentions, attention_mask, top_layer_only=True, scaling=100.0):
+        """
+        Aggregate attention across layers and heads.
+        Scaling the attention by 100.0 following Joshi et al. 2022.
+        
+        """
         # attentions: list of tensors (batch_size, num_heads, seq_len, seq_len)
         stacked = torch.stack(attentions, dim=0)  # (num_layers, batch, heads, seq, seq)
         
         # Average over layers and heads
         if top_layer_only:
             avg_attention = stacked[-1].mean(dim=1)  # (batch, seq_len, seq_len)
-        else: # average over all layers 
+        else:
             avg_attention = stacked.mean(dim=(0, 2))  # (batch, seq_len, seq_len)
         
         # Get attention from [CLS] token (index 0) to all other tokens
         cls_attention = avg_attention[:, 0, :]  # (batch, seq_len)
         
-        # Mask out padding tokens
-        cls_attention = cls_attention * attention_mask.float()
+        eps = 1e-8
+        
+        # Convert attention probs back to logits (approximate)
+        cls_attention = torch.clamp(cls_attention, eps, 1 - eps)
+        logits = torch.log(cls_attention)
+        
+        # Mask padding with large negative value (before scaling)
+        logits = torch.where(
+            attention_mask == 0,
+            torch.tensor(-1e10, device=logits.device, dtype=logits.dtype),
+            logits
+        )
+        
+        logits = logits * scaling
+        
+        cls_attention = torch.softmax(logits, dim=-1)
         
         return cls_attention
 
@@ -189,10 +206,6 @@ class ScamClassifier(torch.nn.Module):
         # Ensure rationales is float
         rationales = rationales.float()
 
-        # CRITICAL: Scale attributions by 100 (following Joshi et al. 2022)
-        model_attention = model_attention * 100.0
-        rationales = rationales * 100.0
-        
         # Mask out padding tokens
         model_attention = model_attention * attention_mask.float()
         rationales = rationales * attention_mask.float()
