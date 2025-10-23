@@ -332,17 +332,33 @@ class ZeroShotClassifier(Extractor):
 
 class AttributionExtractor(Extractor):
     """
-    load a ZeroShotClassifier model and use it to extract the attribution scores for each token in the text
-    using cross-attention to PT keywords
+    Load a ZeroShotClassifier model and use it to extract the attribution scores for each token in the text
+    using cross-attention to PT keywords.
+    
+    Memory Optimization:
+    -------------------
+    This extractor uses gradient-based attribution (via transformers-interpret) which is memory-intensive.
+    To reduce GPU memory usage, the following optimizations are implemented:
+    
+    1. enable_memory_optimization (default: True): Automatically clears GPU cache after each feature
+    2. max_length parameter: Limits sequence length to reduce computational graph size
+    3. Batch processing: Message-level scores are computed in a single forward pass
+    4. Explicit memory cleanup: GPU cache is cleared after batch inference and after each feature
+    
+    For large models or limited GPU memory, consider:
+    - Reducing max_length (e.g., 256 instead of 512)
+    - Processing fewer texts at once
+    - Using a smaller model variant
     """
 
-    def __init__(self, model_name, hypothesis_template="This message uses {}."):
+    def __init__(self, model_name, hypothesis_template="This message uses {}.", enable_memory_optimization=True):
         """
         Initialize the AttributionExtractor
 
         Args:
             model_name: The name of the model to use
             hypothesis_template: The template to use for the hypothesis
+            enable_memory_optimization: Whether to enable aggressive memory optimization (default: True)
         """
         super().__init__()
         self.model_name = model_name
@@ -352,6 +368,24 @@ class AttributionExtractor(Extractor):
         self.explainer = ZeroShotClassificationExplainer(self.model, self.tokenizer)
         self.explainer.device = self.device
         self.hypothesis_template = hypothesis_template
+        self.enable_memory_optimization = enable_memory_optimization
+    
+    def _clear_memory(self):
+        """
+        Clear GPU memory cache to reduce memory usage.
+        """
+        if self.enable_memory_optimization:
+            # Clear PyTorch cache
+            if self.device.type == "cuda":
+                torch.cuda.empty_cache()
+                torch.cuda.synchronize()
+            elif self.device.type == "mps":
+                torch.mps.empty_cache()
+            
+            # Clear model gradients if any
+            if hasattr(self.model, 'zero_grad'):
+                self.model.zero_grad(set_to_none=True)
+    
     @staticmethod
     def _is_punctuation(token):
         """
@@ -380,6 +414,7 @@ class AttributionExtractor(Extractor):
                         features_name: List[str],
                         verbose=False,
                         batch_size=32,
+                        max_length=512,
                         ) -> List[float] | List[Tuple[str, List[float]]] | dict:
         """
         Extract features from text using cross-attention to PT keywords.
@@ -390,6 +425,7 @@ class AttributionExtractor(Extractor):
             aggregation: Aggregation method (not used, kept for API compatibility)
             verbose: Whether to print detailed information
             batch_size: Batch size for processing multiple texts (only used when text is List[str])
+            max_length: Maximum sequence length for tokenization (reduce to save memory, default: 512)
         
         Returns:
             List[List[Tuple[str, List[float]]]] - (chunk, feature_scores) for each text
@@ -402,7 +438,7 @@ class AttributionExtractor(Extractor):
         
         for t in tqdm(text, desc="Processing text"):
             text_t_features = [] # list of (word, feature_scores) for the text
-            output = self._process_single_text(t, features_name, verbose)
+            output = self._process_single_text(t, features_name, verbose, max_length)
 
             words = output['words'] # list of words in the text
             for i, w in enumerate(words): # for each word in the text
@@ -416,7 +452,7 @@ class AttributionExtractor(Extractor):
 
         return all_texts
     
-    def _process_single_text(self, text, features_name, verbose):
+    def _process_single_text(self, text, features_name, verbose, max_length=512):
         """Process a single text item."""
         message_pt_scores = []
         word_level_pt_scores_dict = {}
@@ -433,7 +469,8 @@ class AttributionExtractor(Extractor):
             hypotheses, 
             return_tensors="pt", 
             padding=True, 
-            truncation=True
+            truncation=True,
+            max_length=max_length
         )
         
         # Batch process all message-level scores in a single forward pass
@@ -446,9 +483,16 @@ class AttributionExtractor(Extractor):
             # Extract message-level PT scores for all features at once
             message_pt_scores = probs[:,1].cpu().tolist()
         
+        # Clear memory after batch inference
+        self._clear_memory()
+
+        # also cut the text to max_length (tokenized)
+        text = self.tokenizer.decode(inputs['input_ids'][0])
+        
         for idx, pt_name in enumerate(features_name):
             words = [] # reset the words list for each PT
             message_pt_score = message_pt_scores[idx]
+
             
             # =============== attribution calculation ===============
             attributions = self.explainer(text, [pt_name], hypothesis_template=self.hypothesis_template)
@@ -481,6 +525,9 @@ class AttributionExtractor(Extractor):
             
             if verbose:
                 self.explainer.visualize(html_filepath=f"attribution_{pt_name}.html")
+            
+            # Clear memory after processing each feature to reduce GPU memory usage
+            self._clear_memory()
         
         return {
             'message_level_pt_scores': message_pt_scores,
@@ -712,13 +759,16 @@ def demo():
     Academy Career Opportunity.""",
     help="Input text to analyze")
     parser.add_argument("--model_name", type=str, required=True, help="Attribution model name")
+    parser.add_argument("--no-memory-opt", action="store_true", help="Disable memory optimization (not recommended)")
+    parser.add_argument("--max-length", type=int, default=512, help="Maximum sequence length (reduce to save memory)")
     args = parser.parse_args()
 
     text = args.text
     model_name = args.model_name
 
     # Use AttributionExtractor to extract attention scores for each token
-    extractor = AttributionExtractor(model_name)
+    # Memory optimization is enabled by default to reduce GPU memory usage
+    extractor = AttributionExtractor(model_name, enable_memory_optimization=not args.no_memory_opt)
     pts = [ 
         "Authority and Impersonation",
         "Phantom Riches",
@@ -736,7 +786,8 @@ def demo():
     output = extractor.extract_features(
         text, 
         pts, 
-        verbose=False
+        verbose=False,
+        max_length=args.max_length
     )
     
     # Handle the new output format (list of dicts)
