@@ -3,16 +3,17 @@ hydra:
     dir: ./hydra_logs/${now:%Y-%m-%d}/${now:%H-%M-%S}
 
 # General configuration
-work_dir: "outputs/scam_classifier_wtp_sentence_ER_Scale"
+work_dir: "outputs/scam_classifier_attribution_FE"
 
 seed: 42
-use_wandb: true
+use_wandb: false
 wandb_project: "scam-classifier-training"
 wandb_team: "zhiqi_psu"
 wandb_tags:
-  - "sentence:wtp"
+  # - "sentence:wtp"
   - "top_layer_attn"
-  - "ER_Scale 100"
+  - "FE: AttributionExtractor"
+  # - "ER_Scale 100"
 
 # Data configuration
 dataset:
@@ -55,8 +56,9 @@ training:
 
 # feature extractor
 feature_extractor:
+  extractor: "AttributionExtractor"
   model_name: "models/deberta_nli_ft"
-  sentence_partitioner: "wtp-bert-mini"
+  sentence_partitioner: None
   annotated_ds_dir: ${work_dir}/classifier_dataset/
   aggregated_ds_dir: ${work_dir}/classifier_dataset_aggregated/
   batch_size: 128

@@ -17,11 +17,12 @@ import tempfile
 from collections import Counter
 import shutil
 
-from scam_classifier.extract_rationale import annotate_rationale, ScoreAggregator
+from scam_classifier.extract_rationale import annotate_rationale, ActivatedSumTanhAggregator, SumAggregator
 from data.dataset import load_hf_dataset
 
 # all supported attribution types
 ATT_TYPE = ["top_layer_attn"]
+EXT_TYPE = ["ZeroShotClassifier", "AttributionExtractor"]
 
 class CustomClassificationHead(nn.Module):
     """Head for sentence-level classification tasks."""
@@ -449,7 +450,7 @@ def tokenize_function_with_feature_score(examples, tokenizer, text_key="text", m
         padding=False,
         max_length=max_length,
         add_special_tokens=True,
-        return_offsets_mapping=True  # ← Add this!
+        return_offsets_mapping=True
     )
     
     assert tokenized['input_ids'][0][0] == tokenizer.cls_token_id
@@ -458,8 +459,8 @@ def tokenize_function_with_feature_score(examples, tokenizer, text_key="text", m
     all_token_level_feature_scores = []
     
     # Use the offset_mapping from the first tokenization
-    for i, (full_text, sentences, feature_score_aggregated) in enumerate(
-        zip(examples[text_key], examples['sentences'], examples['feature_score_aggregated'])
+    for i, (full_text, chunks, feature_score_aggregated) in enumerate(
+        zip(examples[text_key], examples['chunks'], examples['feature_score_aggregated'])
     ):
         input_ids = tokenized['input_ids'][i]
         offset_mapping = tokenized['offset_mapping'][i] 
@@ -467,22 +468,22 @@ def tokenize_function_with_feature_score(examples, tokenizer, text_key="text", m
         
         token_level_feature_scores = [0.0] * seq_length
         
-        # Map sentences to tokens using offset_mapping
+        # Map text units (chunks) to tokens using offset_mapping
         char_position = 0
-        for sentence, s in zip(sentences, feature_score_aggregated): 
-            sentence_start = full_text.find(sentence, char_position)
+        for chunk, s in zip(chunks, feature_score_aggregated): 
+            chunk_start = full_text.find(chunk, char_position)
             
-            if sentence_start == -1:
+            if chunk_start == -1:
                 continue
                 
-            sentence_end = sentence_start + len(sentence)
-            char_position = sentence_end
+            chunk_end = chunk_start + len(chunk)
+            char_position = chunk_end
             
             for token_idx, (start, end) in enumerate(offset_mapping):
                 if start is None or end is None:
                     continue
                     
-                if start < sentence_end and end > sentence_start:
+                if start < chunk_end and end > chunk_start:
                     token_level_feature_scores[token_idx] = s
 
         all_token_level_feature_scores.append(token_level_feature_scores)
@@ -494,6 +495,8 @@ def tokenize_function_with_feature_score(examples, tokenizer, text_key="text", m
         tokenized.pop('offset_mapping')
     
     return tokenized
+
+
 
 
 def compute_metrics(eval_pred):
@@ -547,6 +550,9 @@ def main(cfg: DictConfig):
     torch.manual_seed(cfg.seed)
     np.random.seed(cfg.seed)
     
+    if cfg.feature_extractor.extractor not in EXT_TYPE:
+        raise ValueError(f"Invalid extractor: {cfg.feature_extractor.extractor}")
+    
     # Initialize wandb if enabled
     if cfg.use_wandb:
         # Convert Hydra config to a plain container to satisfy wandb's JSON serialization
@@ -596,6 +602,7 @@ def main(cfg: DictConfig):
         # load the data mixture with pre-split
         dataset = load_hf_dataset(datasets, cfg.dataset.train_ratio, cfg.seed)
         annotate_rationale(model=cfg.feature_extractor.model_name, 
+                        extractor=cfg.feature_extractor.extractor,
                         dataset=dataset, 
                         features=cfg.features, 
                         save_dir=cfg.feature_extractor.annotated_ds_dir,
@@ -611,8 +618,10 @@ def main(cfg: DictConfig):
         not os.path.isdir(cfg.feature_extractor.aggregated_ds_dir) or
         not any(os.scandir(cfg.feature_extractor.aggregated_ds_dir))):
         print("Aggregating feature scores...")
-        aggregator = ScoreAggregator(c=1, pre_activate=True)
-        # print first row of x['feature_scores']
+        if cfg.feature_extractor.extractor == "ZeroShotClassifier":
+            aggregator = ActivatedSumTanhAggregator(c=1, pre_activate=True)
+        elif cfg.feature_extractor.extractor == "AttributionExtractor":
+            aggregator = SumAggregator()
         dataset = dataset.map(
             lambda x: {"feature_score_aggregated": [aggregator(score) for score in x['feature_scores']]},
             batched=True
@@ -634,8 +643,8 @@ def main(cfg: DictConfig):
     # dataset structure: {message, labels, sentences, feature_scores}
     # message: str
     # labels: int
-    # sentences: List[str] # list of sentences in the message
-    # feature_scores: List[List[float]] # feature scores for each sentence
+    # chunks: List[str] # list of chunks in the message (sentences, tokens, or words)
+    # feature_scores: List[List[float]] # feature scores for each unit of text (token or word)
 
     # ------------------- Tokenize datasets & init model -------------------
 
@@ -658,12 +667,12 @@ def main(cfg: DictConfig):
     tokenized_train = train_ds.map(
         lambda x: tokenize_function_with_feature_score(x, tokenizer, text_key="text", max_length=max_length),
         batched=True,
-        remove_columns=['text', 'sentences', 'feature_scores', 'feature_score_aggregated'],
+        remove_columns=['text', 'chunks', 'feature_scores', 'feature_score_aggregated'],
     )
     tokenized_val = test_ds.map(
         lambda x: tokenize_function_with_feature_score(x, tokenizer, text_key="text", max_length=max_length),
         batched=True,
-        remove_columns=['text', 'sentences', 'feature_scores', 'feature_score_aggregated']
+        remove_columns=['text', 'chunks', 'feature_scores', 'feature_score_aggregated']
     )
     
     # Custom data collator
