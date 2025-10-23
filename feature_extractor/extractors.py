@@ -487,7 +487,11 @@ class AttributionExtractor(Extractor):
         self._clear_memory()
 
         # also cut the text to max_length (tokenized)
-        text = self.tokenizer.decode(inputs['input_ids'][0])
+        text = self.tokenizer.decode(
+            inputs['input_ids'][0],
+            skip_special_tokens=True,          # Remove [CLS], [SEP]
+            clean_up_tokenization_spaces=True  # Fix spacing artifacts
+        )
         
         for idx, pt_name in enumerate(features_name):
             words = [] # reset the words list for each PT
@@ -526,8 +530,8 @@ class AttributionExtractor(Extractor):
             if verbose:
                 self.explainer.visualize(html_filepath=f"attribution_{pt_name}.html")
             
-            # Clear memory after processing each feature to reduce GPU memory usage
-            self._clear_memory()
+            # # Clear memory after processing each feature to reduce GPU memory usage
+            # self._clear_memory()
         
         return {
             'message_level_pt_scores': message_pt_scores,
