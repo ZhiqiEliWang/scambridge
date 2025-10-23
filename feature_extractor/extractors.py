@@ -347,10 +347,11 @@ class AttributionExtractor(Extractor):
         super().__init__()
         self.model_name = model_name
         self.model, self.tokenizer = load_classifier_model(model_name)
-        self.explainer = ZeroShotClassificationExplainer(self.model, self.tokenizer)
-        self.hypothesis_template = hypothesis_template
         self.device = pick_device()
         self.model.to(self.device)
+        self.explainer = ZeroShotClassificationExplainer(self.model, self.tokenizer)
+        self.explainer.device = self.device
+        self.hypothesis_template = hypothesis_template
     @staticmethod
     def _is_punctuation(token):
         """
@@ -450,7 +451,6 @@ class AttributionExtractor(Extractor):
             message_pt_score = message_pt_scores[idx]
             
             # =============== attribution calculation ===============
-            self.explainer.device = self.device
             attributions = self.explainer(text, [pt_name], hypothesis_template=self.hypothesis_template)
             
             # Initialize the dictionary for this PT if it doesn't exist
