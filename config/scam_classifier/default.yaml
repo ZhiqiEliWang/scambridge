@@ -6,7 +6,7 @@ hydra:
 work_dir: "outputs/scam_classifier_attribution_FE"
 
 seed: 42
-use_wandb: false
+use_wandb: true
 wandb_project: "scam-classifier-training"
 wandb_team: "zhiqi_psu"
 wandb_tags:
