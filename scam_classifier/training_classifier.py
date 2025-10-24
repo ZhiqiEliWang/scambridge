@@ -134,7 +134,6 @@ class ScamClassifier(torch.nn.Module):
             er_loss = self.compute_er_loss(
                 attribution, feature_score, attention_mask
             )
-            print(f"ER loss: \n{er_loss}")
             
             # Always store ER loss for tracking
             self.last_er_loss = er_loss.item()
