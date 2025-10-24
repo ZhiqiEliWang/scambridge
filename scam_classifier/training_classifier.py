@@ -119,6 +119,7 @@ class ScamClassifier(torch.nn.Module):
             self.last_task_loss = task_loss.item()
             
         # Compute ER loss if feature_score is available
+        print(f"Feature score: \n{feature_score}")
         if task_loss is not None and feature_score is not None:
             attention_weights = outputs.attentions
             if self.attribution_type == "top_layer_attn":
