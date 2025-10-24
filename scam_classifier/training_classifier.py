@@ -95,7 +95,7 @@ class ScamClassifier(torch.nn.Module):
             "input_ids": input_ids,
             "attention_mask": attention_mask,
             "output_attentions": True,
-            "output_hidden_states": True,  # Make sure this is included
+            "output_hidden_states": True,
             "return_dict": return_dict,
         }
         
@@ -674,6 +674,10 @@ def main(cfg: DictConfig):
         batched=True,
         remove_columns=['text', 'chunks', 'feature_scores', 'feature_score_aggregated']
     )
+
+    # print column names
+    print(f"Tokenized train dataset column names: {tokenized_train.column_names}")
+    print(f"Tokenized val dataset column names: {tokenized_val.column_names}")
     
     # Custom data collator
     data_collator = DataCollatorWithPaddingAndFeatureScore(
