@@ -5,10 +5,10 @@ defaults:
 
 task: scam_classification
 llm: gemini/gemini-2.5-flash
-generation_schema: scam_classification 
+generation_schema: scam_classification # scam_classification_reasoning if we want reasoning
 dataset: "psyscam_hybrid"
 cache_system_prompt: true
 output_directory: results/llm_query
-output_file: scam_classification_results.jsonl
+output_file: scam_classification_results_psyscam.jsonl
 
-test: true
+test: false
