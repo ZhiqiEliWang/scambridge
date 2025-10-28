@@ -640,7 +640,7 @@ def main(cfg: DictConfig):
 
     train_ds, test_ds = dataset["train"], dataset["test"]
 
-    # dataset structure: {message, labels, sentences, feature_scores}
+    # dataset structure: {message, labels, chunks, feature_scores}
     # message: str
     # labels: int
     # chunks: List[str] # list of chunks in the message (sentences, tokens, or words)

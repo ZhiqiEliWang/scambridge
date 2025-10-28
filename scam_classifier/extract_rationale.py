@@ -6,6 +6,7 @@ from datasets import Dataset, DatasetDict
 import numpy as np
 from llm_query.utils import mkdir_p
 from typing import Union
+import json
 
 
 class ActivatedSumTanhAggregator:
@@ -160,3 +161,49 @@ def _annotate_single_dataset(extractor: ZeroShotClassifier | AttributionExtracto
 
     return new_ds
 
+
+def load_llm_annotated_pt_rationale(dataset_path: str, pt_to_extract: List[str]) -> Dataset:
+    f"""
+    Load the LLM annotated rationale for a given dataset.
+    The dataset should have the following columns:
+    - message: the message
+    - pt_identified: the PTs identified in the message: <pt_name: chunks>
+    Args:
+        dataset_path: the path to the dataset
+        pt_to_extract: the PTs to extract
+    """
+    all_messages = []
+    all_labels = []
+    all_chunks = []
+    all_feature_scores = []
+    if "jsonl" in dataset_path:
+        with open(dataset_path, 'r') as f:
+            for line in f:
+                line_json = json.loads(line)
+                if "id" not in line_json:
+                    continue
+                all_messages.append(line_json["message"])
+                all_labels.append(line_json["gt"])
+                chunks = []
+                feature_scores = []
+                # converting overlapping pt 
+                pt_identified = line_json["pt_identified"]
+                for pt, snippet in pt_identified.items():
+                    if snippet == "":
+                        continue
+                    elif pt not in pt_to_extract:
+                        continue
+                    else:
+                        chunks.append(snippet)
+                        feature_scores.append(1)
+                all_chunks.append(chunks)
+                all_feature_scores.append(feature_scores)
+    else:
+        raise ValueError(f"Invalid dataset path: {dataset_path}")
+    dataset = Dataset.from_dict({
+        "text": all_messages,
+        "label": all_labels,
+        "chunks": all_chunks,
+        "feature_score_aggregated": all_feature_scores
+    }) # the naming is misleading but it's because the training script assumes the column name is "feature_score_aggregated"
+    return dataset
