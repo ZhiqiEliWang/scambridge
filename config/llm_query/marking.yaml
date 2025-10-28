@@ -1,0 +1,10 @@
+# Configuration for the marking task
+defaults:
+  - base
+
+task: marking
+markers_file: ???
+raw_data_directory: ???
+binary: true  # true for classification (0/1), false for score (0-1)
+gt: false  # whether to include ground truth in output
+

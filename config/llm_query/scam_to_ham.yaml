@@ -1,0 +1,10 @@
+# Configuration for the scam-to-ham conversion task
+defaults:
+  - _self_
+  - base
+
+llm: gemini-2.5-pro
+task: scam_to_ham
+input_file: ???
+seed: 42
+

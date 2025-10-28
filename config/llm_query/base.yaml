@@ -1,0 +1,9 @@
+# Base config with common parameters for all LLM query tasks
+llm: gemini-2.5-flash
+test: false
+verbose: false
+rpm: 0
+output_directory: ???
+output_file: ???
+seed: 42
+

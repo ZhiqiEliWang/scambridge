@@ -1,0 +1,14 @@
+# Configuration for the scam classification task
+defaults:
+  - _self_
+  - base
+
+task: scam_classification
+llm: gemini/gemini-2.5-flash
+generation_schema: scam_classification 
+dataset: "psyscam_hybrid"
+cache_system_prompt: true
+output_directory: results/llm_query
+output_file: scam_classification_results.jsonl
+
+test: true

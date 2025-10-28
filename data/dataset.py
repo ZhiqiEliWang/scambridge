@@ -125,7 +125,7 @@ def load_hf_dataset(dataset_names: List[str], train_ratio: float, seed: int) -> 
         "text": all_messages,
         "labels": all_labels
     })
-
-    merged_dataset = merged_dataset.train_test_split(test_size=1-train_ratio)
-    
-    return merged_dataset
+    if train_ratio == 1:
+        return merged_dataset
+    else:
+        return merged_dataset.train_test_split(test_size=1-train_ratio)
