@@ -227,6 +227,7 @@ def run_scam_classification_task(cfg, llm_interface, rate_limiter):
         "query_meta": query_meta
     }
     write_jsonl(out_path, {"meta": meta_data})
+    print(f"Output file: {out_path}")
     
 
 

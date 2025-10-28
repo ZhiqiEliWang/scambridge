@@ -26,12 +26,19 @@ generation_schemas = {
         "n": 1,
         "reasoning_effort" : "low",
     },
-    "scam_classification": {
+    "scam_classification_reasoning": {
         "temperature": 0.7,
         "top_p": 0.9,
         "max_tokens": 4096,
         "n": 1,
         "thinking": {"type": "enabled", "budget_tokens": -1}, # -1 for dynamic thinking
+    },
+    "scam_classification": {
+        "temperature": 0.7,
+        "top_p": 0.9,
+        "max_tokens": 4096,
+        "n": 1,
+        "thinking": {"type": "disabled", "budget_tokens": 0},
     }
 }
 
