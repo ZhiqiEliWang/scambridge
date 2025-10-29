@@ -92,10 +92,6 @@ class ScamClassifier(torch.nn.Module):
         return_dict=True,
         **kwargs
     ):
-        print(f"[DEBUG forward] Model instance id: {id(self)}")
-        print(f"[DEBUG forward] labels is None: {labels is None}")
-        print(f"[DEBUG forward] feature_score is None: {feature_score is None}")
-        
         # Forward through base model
         base_model_args = {
             "input_ids": input_ids,
@@ -120,15 +116,13 @@ class ScamClassifier(torch.nn.Module):
 
         # Compute task loss
         if labels is not None:
-            print(f"[DEBUG forward] Computing task loss...")
             loss_fct = CrossEntropyLoss()
             task_loss = loss_fct(logits.view(-1, self.num_labels), labels.view(-1).long())
+            # Store for instance tracking (may not work with DataParallel)
             self.last_task_loss = task_loss.item()
-            print(f"[DEBUG forward] Set last_task_loss = {self.last_task_loss}")
             
         # Compute ER loss if feature_score is available
         if task_loss is not None and feature_score is not None:
-            print(f"[DEBUG forward] Computing ER loss...")
             attention_weights = outputs.attentions
             if self.attribution_type == "top_layer_attn":
                 attribution = self.aggregate_attention(
@@ -137,16 +131,12 @@ class ScamClassifier(torch.nn.Module):
             else:
                 raise ValueError(f"Invalid attribution type: {self.attribution_type}")
             
-            # print(f"Attribution: \n{attribution}")
-            # print(f"Feature score: \n{feature_score}")
-            # print(f"Attention mask: \n{attention_mask}")
             er_loss = self.compute_er_loss(
                 attribution, feature_score, attention_mask
             )
 
-            # Always store ER loss for tracking
+            # Store for instance tracking (may not work with DataParallel)
             self.last_er_loss = er_loss.item()
-            print(f"[DEBUG forward] Set last_er_loss = {self.last_er_loss}")
             
             # Combine losses based on lambda_er
             if self.lambda_er > 0:
@@ -159,7 +149,6 @@ class ScamClassifier(torch.nn.Module):
             if task_loss is not None:
                 # Set er_loss to 0 for tracking purposes
                 self.last_er_loss = 0.0
-                print(f"[DEBUG forward] Set last_er_loss = 0.0 (no feature_score)")
         
         # Return results
         final_loss = total_loss if total_loss is not None else task_loss
@@ -168,12 +157,21 @@ class ScamClassifier(torch.nn.Module):
             output = (logits,) + outputs[2:]
             return ((final_loss,) + output) if final_loss is not None else output
 
-        return SequenceClassifierOutput(
+        # Return component losses in the output for logging
+        # We add them as a custom dict that can be extracted
+        result = SequenceClassifierOutput(
             loss=final_loss,
             logits=logits,
             hidden_states=outputs.hidden_states,
             attentions=outputs.attentions,
         )
+        
+        # Attach component losses to the result for extraction in compute_loss
+        result.task_loss = task_loss.item() if task_loss is not None else None
+        result.er_loss = self.last_er_loss if hasattr(self, 'last_er_loss') else None
+        result.lambda_er = self.lambda_er
+        
+        return result
     
     def aggregate_attention(self, attentions, attention_mask, top_layer_only=True, scaling=100.0):
         """
@@ -301,27 +299,29 @@ class ScamClassifier(torch.nn.Module):
 
 
 class ERTrainer(Trainer):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Store component losses for logging
+        self.current_task_loss = None
+        self.current_er_loss = None
+        self.current_lambda_er = None
+    
     def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
         """
         Compute loss with proper handling of feature_score / rationale
         """
         labels = inputs.pop("labels", None)
         
-        # Check model wrapping
-        actual_model = model.module if hasattr(model, 'module') else model
-        print(f"[DEBUG compute_loss] Model instance id: {id(actual_model)}, type: {type(actual_model).__name__}")
-        
         # Forward pass
         outputs = model(**inputs, labels=labels)
         
         loss = outputs.loss if hasattr(outputs, 'loss') else outputs[0]
         
-        # Check if model has the attributes after forward pass
-        print(f"[DEBUG compute_loss] After forward, hasattr last_task_loss: {hasattr(actual_model, 'last_task_loss')}")
-        if hasattr(actual_model, 'last_task_loss'):
-            print(f"[DEBUG compute_loss] last_task_loss = {actual_model.last_task_loss}")
-        if hasattr(actual_model, 'last_er_loss'):
-            print(f"[DEBUG compute_loss] last_er_loss = {actual_model.last_er_loss}")
+        # Extract component losses from outputs (handles DataParallel)
+        if hasattr(outputs, 'task_loss') and outputs.task_loss is not None:
+            self.current_task_loss = float(outputs.task_loss)
+            self.current_er_loss = float(outputs.er_loss) if outputs.er_loss is not None else 0.0
+            self.current_lambda_er = float(outputs.lambda_er)
         
         return (loss, outputs) if return_outputs else loss
 
@@ -335,24 +335,26 @@ class ERTrainer(Trainer):
             ignore_keys = []
         
         # Add hidden_states and attentions to ignore_keys since they have variable lengths
-        ignore_keys = list(ignore_keys) + ["hidden_states", "attentions"]
+        # Also add our custom attributes
+        ignore_keys = list(ignore_keys) + ["hidden_states", "attentions", "task_loss", "er_loss", "lambda_er"]
+        
+        # Store the original forward output before super() processes it
+        labels = inputs.get("labels")
+        with torch.no_grad():
+            outputs = model(**inputs)
+            
+        # Extract component losses from outputs if available (for eval logging)
+        if hasattr(outputs, 'task_loss') and outputs.task_loss is not None:
+            if not hasattr(self, '_eval_task_losses'):
+                self._eval_task_losses = []
+            if not hasattr(self, '_eval_er_losses'):
+                self._eval_er_losses = []
+            self._eval_task_losses.append(float(outputs.task_loss))
+            self._eval_er_losses.append(float(outputs.er_loss) if outputs.er_loss is not None else 0.0)
         
         result = super().prediction_step(
             model, inputs, prediction_loss_only, ignore_keys
         )
-        
-        # During evaluation, collect per-batch component losses if available
-        try:
-            if not model.training and hasattr(model, 'last_task_loss') and hasattr(model, 'last_er_loss'):
-                if not hasattr(self, '_eval_task_losses'):
-                    self._eval_task_losses = []
-                if not hasattr(self, '_eval_er_losses'):
-                    self._eval_er_losses = []
-                self._eval_task_losses.append(float(model.last_task_loss))
-                self._eval_er_losses.append(float(model.last_er_loss))
-        except Exception as e:
-            # Log the error instead of silently passing
-            print(f"Warning: Failed to collect eval losses: {e}")
         
         return result
     
@@ -360,33 +362,14 @@ class ERTrainer(Trainer):
         """
         Override log method to inject component losses at the trainer's logging intervals.
         """
-        print(f"[DEBUG] log() called with logs: {logs.keys()}")
-        print(f"[DEBUG] hasattr(self, 'model'): {hasattr(self, 'model')}")
-        
-        # Get the actual model (unwrap if needed)
-        model = self.model
-        if hasattr(model, 'module'):
-            # Model is wrapped (e.g., DataParallel, DistributedDataParallel)
-            model = model.module
-            print(f"[DEBUG] Model was wrapped, unwrapped to: {type(model)}")
-        
-        print(f"[DEBUG] Model type: {type(model)}")
-        print(f"[DEBUG] hasattr(model, 'last_task_loss'): {hasattr(model, 'last_task_loss')}")
-        print(f"[DEBUG] hasattr(model, 'last_er_loss'): {hasattr(model, 'last_er_loss')}")
-        
-        # Always inject task/er losses if available, regardless of what's in logs
-        if hasattr(model, 'last_task_loss') and hasattr(model, 'last_er_loss'):
-            print(f"[DEBUG] Logging task loss: {model.last_task_loss}")
-            print(f"[DEBUG] Logging er loss: {model.last_er_loss}")
-            print(f"[DEBUG] Logging lambda er: {model.lambda_er}")
-            logs['task_loss'] = float(model.last_task_loss)
-            logs['er_loss'] = float(model.last_er_loss)
-            logs['lambda_er'] = float(model.lambda_er)
+        # Inject component losses if available
+        if self.current_task_loss is not None:
+            logs['task_loss'] = self.current_task_loss
+            logs['er_loss'] = self.current_er_loss
+            logs['lambda_er'] = self.current_lambda_er
             # Also log the total loss if 'loss' is present
             if 'loss' in logs:
                 logs['total_loss'] = float(logs['loss'])
-        else:
-            print(f"[DEBUG] Model attributes not found!")
 
         # Call parent with expected positional args
         super().log(logs, start_time)
