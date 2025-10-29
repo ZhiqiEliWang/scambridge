@@ -6,13 +6,14 @@ from transformers.modeling_outputs import SequenceClassifierOutput, ModelOutput
 from transformers import AutoModelForSequenceClassification, AutoConfig, AutoTokenizer
 from transformers import Trainer, TrainingArguments
 import torch
+import torch.nn.functional as F
 from datasets import load_from_disk
 import numpy as np
 import hydra
 from hydra.utils import to_absolute_path
 from omegaconf import DictConfig, OmegaConf
 import torch.nn as nn
-from torch.nn import CrossEntropyLoss
+from torch.nn import CrossEntropyLoss, L1Loss, MSELoss, KLDivLoss
 from typing import Any, Optional, Union, Tuple
 from dataclasses import dataclass, field
 import wandb
@@ -66,7 +67,7 @@ class CustomClassificationHead(nn.Module):
 
 
 class ScamClassifier(torch.nn.Module):
-    def __init__(self, model_name_or_path, attribution_type, num_labels=2, lambda_er=1.0):
+    def __init__(self, model_name_or_path, attribution_type, num_labels=2, lambda_er=1.0, er_loss_function="mae"):
         super().__init__()
 
         # Store config for Trainer compatibility
@@ -78,7 +79,7 @@ class ScamClassifier(torch.nn.Module):
             classifier_dropout=0.0,
         )
         self.config.lambda_er = lambda_er
-
+        self.er_loss_function = er_loss_function
         # Load the pre-trained model
         self.base_model = AutoModelForSequenceClassification.from_pretrained(
             model_name_or_path,
@@ -146,7 +147,7 @@ class ScamClassifier(torch.nn.Module):
                 raise ValueError(f"Invalid attribution type: {self.attribution_type}")
             
             er_loss = self.compute_er_loss(
-                attribution, feature_score, attention_mask
+                attribution, feature_score, attention_mask, self.er_loss_function, self.rational_scaling_factor
             )
 
             # Store for instance tracking (may not work with DataParallel)
@@ -172,7 +173,6 @@ class ScamClassifier(torch.nn.Module):
             return ((final_loss,) + output) if final_loss is not None else output
 
         # Return component losses in our custom output class
-        # Convert to tensors for DataParallel compatibility
         return ScamClassifierOutput(
             loss=final_loss,
             logits=logits,
@@ -183,10 +183,9 @@ class ScamClassifier(torch.nn.Module):
             lambda_er=torch.tensor(self.lambda_er, device=logits.device)
         )
     
-    def aggregate_attention(self, attentions, attention_mask, top_layer_only=True, scaling=100.0):
+    def aggregate_attention(self, attentions, attention_mask, top_layer_only=True):
         """
         Aggregate attention across layers and heads.
-        Scaling the attention by 100.0 following Joshi et al. 2022.
         
         """
         # attentions: list of tensors (batch_size, num_heads, seq_len, seq_len)
@@ -207,45 +206,75 @@ class ScamClassifier(torch.nn.Module):
         cls_attention = torch.clamp(cls_attention, eps, 1 - eps)
         logits = torch.log(cls_attention)
         
-        # Mask padding with large negative value (before scaling)
+        # Mask padding with large negative value
         logits = torch.where(
             attention_mask == 0,
             torch.tensor(-1e10, device=logits.device, dtype=logits.dtype),
             logits
         )
         
-        logits = logits * scaling
-        
         cls_attention = torch.softmax(logits, dim=-1)
         
         return cls_attention
 
     
-    def compute_er_loss(self, model_attention, rationales, attention_mask):
-        """Compute KL divergence between model attention and rationales."""
+    def compute_er_loss(self, attributions, rationales, attention_mask, er_loss_function, rational_scaling_factor=100.0):
+        """
+        Compute ER divergence between model attention and rationales.
+
+        Reference: Joshi et al. 2022
+        https://github.com/INK-USC/ER-Test/blob/38f9c4acf91b8a42c9d97d6e4d59fd70f2529b89/src/utils/losses.py
+        """
+
         # Ensure rationales is float
         rationales = rationales.float()
+        attributions = rational_scaling_factor * attributions
 
         # Mask out padding tokens
-        model_attention = model_attention * attention_mask.float()
+        attributions = attributions * attention_mask.float()
         rationales = rationales * attention_mask.float()
         
         # Add small epsilon for numerical stability
         eps = 1e-8
         
-        # Normalize to probability distributions (only over valid tokens)
-        model_probs = model_attention / (model_attention.sum(dim=-1, keepdim=True) + eps)
-        probs = rationales / (rationales.sum(dim=-1, keepdim=True) + eps)
-        
-        # Compute KL divergence
-        # KL(P||Q) = sum(P * log(P/Q))
-        kl_div = probs * torch.log((probs + eps) / (model_probs + eps))
-        
-        # Only compute over valid tokens
-        kl_div = kl_div * attention_mask.float()
-        
-        # Average over batch
-        return kl_div.sum() / attention_mask.float().sum()
+        if er_loss_function == "kl":
+            # For KL divergence, normalize to probability distributions
+            # Mask out padding tokens before softmax
+            attributions_masked = attributions.clone()
+            attributions_masked[attention_mask == 0] = -1e6
+            model_probs = F.softmax(attributions_masked, dim=-1)
+            
+            # Transform rationale to distribution (scale uniformly by rationale_sum)
+            rationale_sum = rationales.sum(dim=-1, keepdim=True)
+            target_probs = rationales / (rationale_sum + eps)
+            
+            # KLDivLoss expects log-probabilities as first argument
+            model_probs_clamped = model_probs.clamp(min=eps)
+            log_model_probs = torch.log(model_probs_clamped)
+            kl_div = KLDivLoss(reduction='none')(log_model_probs, target_probs)
+            kl_div = kl_div * attention_mask.float()
+            loss = kl_div
+        elif er_loss_function in ['mse', 'l1', 'l2', 'mae']:
+            # For MSE/L1, apply sigmoid to get values in [0,1]
+            attributions_sigmoid = F.sigmoid(attributions)
+            
+            if er_loss_function == "mae" or er_loss_function == "l1":
+                # Compute L1 loss
+                mae = L1Loss(reduction='none')(attributions_sigmoid, rationales)
+                mae = mae * attention_mask.float()
+                loss = mae
+            elif er_loss_function == "mse" or er_loss_function == "l2":
+                # Compute MSE
+                mse = MSELoss(reduction='none')(attributions_sigmoid, rationales)
+                mse = mse * attention_mask.float()
+                loss = mse
+        else:
+            raise ValueError(f"Invalid ER loss function: {er_loss_function}")
+
+        num_tokens = attention_mask.float().sum()
+        loss = loss.sum() / num_tokens
+
+        return loss
     
     # Make it compatible with Trainer's save/load
     def save_pretrained(self, save_directory):
@@ -471,7 +500,7 @@ class DataCollatorWithPaddingAndFeatureScore:
         return batch
     
 
-def tokenize_function_with_feature_score(examples, tokenizer, text_key="text", max_length=512, debug=False):
+def tokenize_function_with_feature_score(examples, tokenizer, text_key="text", max_length=512, debug=True):
     """
     Tokenize the full message and create token-level rationales from sentence-level PT scores.
     """
@@ -704,7 +733,9 @@ def main(cfg: DictConfig):
         model_name_or_path=cfg.model.name,
         attribution_type=cfg.model.attribution_type,
         num_labels=cfg.model.num_labels,
-        lambda_er=cfg.model.lambda_er
+        lambda_er=cfg.model.lambda_er,
+        er_loss_function=cfg.model.er_loss_function
+        rational_scaling_factor=cfg.model.rational_scaling_factor
     )
 
 

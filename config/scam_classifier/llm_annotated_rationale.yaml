@@ -32,6 +32,7 @@ model:
   lambda_er: 1.0 # Weight for the rationale loss (ER loss)
   num_labels: 2
   attribution_type: "top_layer_attn"
+  er_loss_function: "mae"
 
 # Training configuration
 training:

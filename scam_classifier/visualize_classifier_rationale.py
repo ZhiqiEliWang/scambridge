@@ -13,7 +13,6 @@ from transformers import AutoTokenizer
 
 # Local project imports
 from scam_classifier.training_classifier import ScamClassifier
-from feature_extractor.extractors import ZeroShotClassifier
 
 
 DEFAULT_MODEL_PATH = "outputs/scam_classifier_wtp_sentence"
@@ -191,8 +190,6 @@ def run(
     model_path: str,
     features: List[str],
     out_dir: str,
-    feature_extractor: str,
-    sentence_partitioner: str,
 ) -> None:
     os.makedirs(out_dir, exist_ok=True)
     device = pick_device()
@@ -252,32 +249,6 @@ def run(
     visualize_token_attentions(tokens, (cls_attn if cls_attn is not None else np.zeros(len(tokens))), attn_pdf_path, title)
     print("Saved:", attn_pdf_path)
 
-    # Zero-shot feature analysis
-    print(f"Running zero-shot feature analysis with '{feature_extractor}'...")
-    extractor = ZeroShotClassifier(feature_extractor)
-    zs_results = extractor.extract_features(
-            text,
-            features,
-            aggregation=None,
-            sentence_partition=True,
-            verbose=False,
-            sentence_partitioner=sentence_partitioner,
-        )
-
-    sentences = [s for s, _ in zs_results]
-    scores_mat = np.array([sc for _, sc in zs_results], dtype=np.float64)
-
-    # Save heatmap
-    heatmap_path = os.path.join(out_dir, "feature_heatmap.pdf")
-    plot_feature_heatmap(sentences, features, scores_mat, heatmap_path)
-    print("Saved:", heatmap_path)
-
-    # Save per-feature max summary
-    summary_path = os.path.join(out_dir, "feature_summary.json")
-    feature_max = scores_mat.max(axis=0) if scores_mat.size > 0 else np.zeros(len(features))
-    with open(summary_path, "w") as f:
-        json.dump({f: float(sc) for f, sc in zip(features, feature_max)}, f, indent=2)
-    print("Saved:", summary_path)
 
 
 def parse_args() -> argparse.Namespace:
@@ -286,10 +257,8 @@ def parse_args() -> argparse.Namespace:
     src.add_argument("--text", type=str, help="Input text to analyze")
     src.add_argument("--text-file", type=str, help="Path to a text file to analyze")
     p.add_argument("--model-path", type=str, default=DEFAULT_MODEL_PATH, help="Path to saved classifier model directory")
-    p.add_argument("--feature-extractor", type=str, default="models/deberta_nli_ft", help="Feature extractor model name")
     p.add_argument("--out-dir", type=str, default="results/visualize_single", help="Directory to save outputs")
     p.add_argument("--features", type=str, nargs="*", default=DEFAULT_FEATURES, help="List of feature labels for zero-shot analysis")
-    p.add_argument("--sentence-partitioner", type=str, default="wtp-bert-mini", help="Sentence partitioner to use")
     return p.parse_args()
 
 
@@ -306,8 +275,6 @@ def main() -> None:
         model_path=args.model_path,
         features=args.features,
         out_dir=args.out_dir,
-        feature_extractor=args.feature_extractor,
-        sentence_partitioner=args.sentence_partitioner,
     )
 
 
