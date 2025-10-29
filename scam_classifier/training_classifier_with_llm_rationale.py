@@ -88,10 +88,6 @@ def main(cfg: DictConfig):
     # print column names
     print(f"Tokenized train dataset column names: {tokenized_train.column_names}")
     print(f"Tokenized val dataset column names: {tokenized_val.column_names}")
-
-    # print first row of tokenized train dataset
-    print(f"First row of tokenized train dataset: {tokenized_train[0]}")
-    print(f"First row of tokenized val dataset: {tokenized_val[0]}")
     
     # Custom data collator
     data_collator = DataCollatorWithPaddingAndFeatureScore(
