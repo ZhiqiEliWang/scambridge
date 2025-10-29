@@ -7,3 +7,5 @@ results/
 models/
 hydra_logs/
 outputs/
+wandb/
+*.pdf

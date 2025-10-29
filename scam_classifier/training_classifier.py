@@ -439,7 +439,7 @@ class DataCollatorWithPaddingAndFeatureScore:
         return batch
     
 
-def tokenize_function_with_feature_score(examples, tokenizer, text_key="text", max_length=512):
+def tokenize_function_with_feature_score(examples, tokenizer, text_key="text", max_length=512, debug=False):
     """
     Tokenize the full message and create token-level rationales from sentence-level PT scores.
     """
@@ -493,6 +493,21 @@ def tokenize_function_with_feature_score(examples, tokenizer, text_key="text", m
     # We no longer need offset mappings after constructing token-level scores
     if 'offset_mapping' in tokenized:
         tokenized.pop('offset_mapping')
+
+    # if debug is true, print the first row of the tokenized dataset
+    if debug:
+        print("\n=== DEBUG: First Entry ===")
+        print(f"Input IDs: {tokenized['input_ids'][0]}")
+        print(f"\nDetokenized: {tokenizer.decode(tokenized['input_ids'][0])}")
+        
+        # Print snippet where feature_score is non-zero
+        print(f"\nSnippet where feature_score is non-zero:")
+        feature_scores = tokenized['feature_score'][0]
+        for idx, score in enumerate(feature_scores):
+            if score != 0:
+                token = tokenizer.decode([tokenized['input_ids'][0][idx]])
+                print(f"  Token {idx}: '{token}' (score: {score})")
+        print("=== END DEBUG ===\n")
     
     return tokenized
 

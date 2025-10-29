@@ -77,15 +77,21 @@ def main(cfg: DictConfig):
     tokenized_train = train_ds.map(
         lambda x: tokenize_function_with_feature_score(x, tokenizer, text_key="text", max_length=max_length),
         batched=True,
+        remove_columns=['text', 'chunks', 'feature_score_aggregated'],
     )
     tokenized_val = test_ds.map(
         lambda x: tokenize_function_with_feature_score(x, tokenizer, text_key="text", max_length=max_length),
         batched=True,
+        remove_columns=['text', 'chunks', 'feature_score_aggregated']
     )
 
     # print column names
     print(f"Tokenized train dataset column names: {tokenized_train.column_names}")
     print(f"Tokenized val dataset column names: {tokenized_val.column_names}")
+
+    # print first row of tokenized train dataset
+    print(f"First row of tokenized train dataset: {tokenized_train[0]}")
+    print(f"First row of tokenized val dataset: {tokenized_val[0]}")
     
     # Custom data collator
     data_collator = DataCollatorWithPaddingAndFeatureScore(
