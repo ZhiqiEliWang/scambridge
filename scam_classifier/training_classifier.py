@@ -147,7 +147,7 @@ class ScamClassifier(torch.nn.Module):
                 raise ValueError(f"Invalid attribution type: {self.attribution_type}")
             
             er_loss = self.compute_er_loss(
-                attribution, feature_score, attention_mask, self.er_loss_function, self.rational_scaling_factor
+                attribution, feature_score, attention_mask, self.er_loss_function
             )
 
             # Store for instance tracking (may not work with DataParallel)
