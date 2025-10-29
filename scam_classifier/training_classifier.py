@@ -215,30 +215,18 @@ class ScamClassifier(torch.nn.Module):
         rationales = rationales.float()
         attributions = rational_scaling_factor * attributions
 
-        # Create a mask that excludes special tokens ([CLS] at position 0 and [SEP] at end)
-        special_token_mask = attention_mask.clone().float()
-        
-        # Mask out [CLS] token (always at position 0)
-        special_token_mask[:, 0] = 0
-        
-        # Mask out [SEP] token (at the last non-padding position)
-        seq_lengths = attention_mask.sum(dim=1)  # Length of each sequence (including special tokens)
-        for i in range(special_token_mask.size(0)):
-            if seq_lengths[i] > 1:  # Make sure there's more than just [CLS]
-                special_token_mask[i, seq_lengths[i] - 1] = 0  # Mask [SEP]
-        
-        # Mask out padding tokens AND special tokens
-        attributions = attributions * special_token_mask
-        rationales = rationales * special_token_mask
+        # Mask out padding tokens
+        attributions = attributions * attention_mask.float()
+        rationales = rationales * attention_mask.float()
         
         # Add small epsilon for numerical stability
         eps = 1e-8
         
         if er_loss_function == "kl":
             # For KL divergence, normalize to probability distributions
-            # Mask out padding and special tokens before softmax
+            # Mask out padding tokens before softmax
             attributions_masked = attributions.clone()
-            attributions_masked[special_token_mask == 0] = -1e6
+            attributions_masked[attention_mask == 0] = -1e6
             model_probs = F.softmax(attributions_masked, dim=-1)
             
             # Transform rationale to distribution (scale uniformly by rationale_sum)
@@ -249,7 +237,7 @@ class ScamClassifier(torch.nn.Module):
             model_probs_clamped = model_probs.clamp(min=eps)
             log_model_probs = torch.log(model_probs_clamped)
             kl_div = KLDivLoss(reduction='none')(log_model_probs, target_probs)
-            kl_div = kl_div * special_token_mask
+            kl_div = kl_div * attention_mask.float()
             loss = kl_div
         elif er_loss_function in ['mse', 'l1', 'l2', 'mae']:
             # For MSE/L1, apply sigmoid to get values in [0,1]
@@ -258,19 +246,18 @@ class ScamClassifier(torch.nn.Module):
             if er_loss_function == "mae" or er_loss_function == "l1":
                 # Compute L1 loss
                 mae = L1Loss(reduction='none')(attributions_sigmoid, rationales)
-                mae = mae * special_token_mask
+                mae = mae * attention_mask.float()
                 loss = mae
             elif er_loss_function == "mse" or er_loss_function == "l2":
                 # Compute MSE
                 mse = MSELoss(reduction='none')(attributions_sigmoid, rationales)
-                mse = mse * special_token_mask
+                mse = mse * attention_mask.float()
                 loss = mse
         else:
             raise ValueError(f"Invalid ER loss function: {er_loss_function}")
 
-        # Normalize by the number of non-special, non-padding tokens
-        num_tokens = special_token_mask.sum()
-        loss = loss.sum() / (num_tokens + eps)
+        num_tokens = attention_mask.float().sum()
+        loss = loss.sum() / num_tokens
 
         return loss
     
