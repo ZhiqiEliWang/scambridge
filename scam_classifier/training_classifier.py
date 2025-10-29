@@ -318,10 +318,17 @@ class ERTrainer(Trainer):
         loss = outputs.loss if hasattr(outputs, 'loss') else outputs[0]
         
         # Extract component losses from outputs (handles DataParallel)
+        print(f"[DEBUG] hasattr(outputs, 'task_loss'): {hasattr(outputs, 'task_loss')}")
+        if hasattr(outputs, 'task_loss'):
+            print(f"[DEBUG] outputs.task_loss: {outputs.task_loss}")
+        
         if hasattr(outputs, 'task_loss') and outputs.task_loss is not None:
             self.current_task_loss = float(outputs.task_loss)
             self.current_er_loss = float(outputs.er_loss) if outputs.er_loss is not None else 0.0
             self.current_lambda_er = float(outputs.lambda_er)
+            print(f"[DEBUG] Stored: task_loss={self.current_task_loss}, er_loss={self.current_er_loss}, lambda_er={self.current_lambda_er}")
+        else:
+            print(f"[DEBUG] Component losses not found in outputs!")
         
         return (loss, outputs) if return_outputs else loss
 
@@ -362,6 +369,9 @@ class ERTrainer(Trainer):
         """
         Override log method to inject component losses at the trainer's logging intervals.
         """
+        print(f"[DEBUG log] Called with logs.keys(): {logs.keys()}")
+        print(f"[DEBUG log] self.current_task_loss: {self.current_task_loss}")
+        
         # Inject component losses if available
         if self.current_task_loss is not None:
             logs['task_loss'] = self.current_task_loss
@@ -370,6 +380,10 @@ class ERTrainer(Trainer):
             # Also log the total loss if 'loss' is present
             if 'loss' in logs:
                 logs['total_loss'] = float(logs['loss'])
+            print(f"[DEBUG log] Injected component losses into logs")
+            print(f"[DEBUG log] Updated logs.keys(): {logs.keys()}")
+        else:
+            print(f"[DEBUG log] current_task_loss is None, not injecting")
 
         # Call parent with expected positional args
         super().log(logs, start_time)
