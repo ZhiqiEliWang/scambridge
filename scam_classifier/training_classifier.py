@@ -333,9 +333,6 @@ class ERTrainer(Trainer):
             self.current_task_loss = float(outputs.task_loss.mean().item() if outputs.task_loss.dim() > 0 else outputs.task_loss.item())
             self.current_er_loss = float(outputs.er_loss.mean().item() if outputs.er_loss.dim() > 0 else outputs.er_loss.item()) if outputs.er_loss is not None else 0.0
             self.current_lambda_er = float(outputs.lambda_er.mean().item() if outputs.lambda_er.dim() > 0 else outputs.lambda_er.item()) if outputs.lambda_er is not None else 0.0
-            print(f"[DEBUG] Extracted component losses: task={self.current_task_loss}, er={self.current_er_loss}, lambda={self.current_lambda_er}")
-        else:
-            print(f"[DEBUG] Component losses not found in outputs (type: {type(outputs)})")
         
         return (loss, outputs) if return_outputs else loss
 
@@ -379,9 +376,6 @@ class ERTrainer(Trainer):
         """
         Override log method to inject component losses at the trainer's logging intervals.
         """
-        print(f"[DEBUG log] Called with logs.keys(): {logs.keys()}")
-        print(f"[DEBUG log] self.current_task_loss: {self.current_task_loss}")
-        
         # Inject component losses if available
         if self.current_task_loss is not None:
             logs['task_loss'] = self.current_task_loss
@@ -390,10 +384,6 @@ class ERTrainer(Trainer):
             # Also log the total loss if 'loss' is present
             if 'loss' in logs:
                 logs['total_loss'] = float(logs['loss'])
-            print(f"[DEBUG log] Injected component losses into logs")
-            print(f"[DEBUG log] Updated logs.keys(): {logs.keys()}")
-        else:
-            print(f"[DEBUG log] current_task_loss is None, not injecting")
 
         # Call parent with expected positional args
         super().log(logs, start_time)
