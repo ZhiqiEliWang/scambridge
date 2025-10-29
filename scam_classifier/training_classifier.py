@@ -92,6 +92,8 @@ class ScamClassifier(torch.nn.Module):
         return_dict=True,
         **kwargs
     ):
+        print(f"[DEBUG forward] labels is None: {labels is None}")
+        print(f"[DEBUG forward] feature_score is None: {feature_score is None}")
         
         # Forward through base model
         base_model_args = {
@@ -117,9 +119,11 @@ class ScamClassifier(torch.nn.Module):
 
         # Compute task loss
         if labels is not None:
+            print(f"[DEBUG forward] Computing task loss...")
             loss_fct = CrossEntropyLoss()
             task_loss = loss_fct(logits.view(-1, self.num_labels), labels.view(-1).long())
             self.last_task_loss = task_loss.item()
+            print(f"[DEBUG forward] Set last_task_loss = {self.last_task_loss}")
             
         # Compute ER loss if feature_score is available
         if task_loss is not None and feature_score is not None:
