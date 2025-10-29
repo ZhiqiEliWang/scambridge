@@ -92,6 +92,7 @@ class ScamClassifier(torch.nn.Module):
         return_dict=True,
         **kwargs
     ):
+        print(f"[DEBUG forward] Model instance id: {id(self)}")
         print(f"[DEBUG forward] labels is None: {labels is None}")
         print(f"[DEBUG forward] feature_score is None: {feature_score is None}")
         
@@ -127,6 +128,7 @@ class ScamClassifier(torch.nn.Module):
             
         # Compute ER loss if feature_score is available
         if task_loss is not None and feature_score is not None:
+            print(f"[DEBUG forward] Computing ER loss...")
             attention_weights = outputs.attentions
             if self.attribution_type == "top_layer_attn":
                 attribution = self.aggregate_attention(
@@ -144,6 +146,7 @@ class ScamClassifier(torch.nn.Module):
 
             # Always store ER loss for tracking
             self.last_er_loss = er_loss.item()
+            print(f"[DEBUG forward] Set last_er_loss = {self.last_er_loss}")
             
             # Combine losses based on lambda_er
             if self.lambda_er > 0:
@@ -156,6 +159,7 @@ class ScamClassifier(torch.nn.Module):
             if task_loss is not None:
                 # Set er_loss to 0 for tracking purposes
                 self.last_er_loss = 0.0
+                print(f"[DEBUG forward] Set last_er_loss = 0.0 (no feature_score)")
         
         # Return results
         final_loss = total_loss if total_loss is not None else task_loss
@@ -302,13 +306,17 @@ class ERTrainer(Trainer):
         Compute loss with proper handling of feature_score / rationale
         """
         labels = inputs.pop("labels", None)
+        
+        # Check model wrapping
+        actual_model = model.module if hasattr(model, 'module') else model
+        print(f"[DEBUG compute_loss] Model instance id: {id(actual_model)}, type: {type(actual_model).__name__}")
+        
         # Forward pass
         outputs = model(**inputs, labels=labels)
         
         loss = outputs.loss if hasattr(outputs, 'loss') else outputs[0]
         
         # Check if model has the attributes after forward pass
-        actual_model = model.module if hasattr(model, 'module') else model
         print(f"[DEBUG compute_loss] After forward, hasattr last_task_loss: {hasattr(actual_model, 'last_task_loss')}")
         if hasattr(actual_model, 'last_task_loss'):
             print(f"[DEBUG compute_loss] last_task_loss = {actual_model.last_task_loss}")
