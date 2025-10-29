@@ -31,14 +31,15 @@ EXT_TYPE = ["ZeroShotClassifier", "AttributionExtractor"]
 class ScamClassifierOutput(ModelOutput):
     """
     Custom output class that extends SequenceClassifierOutput with component losses.
+    Note: component losses are tensors (not floats) to work with DataParallel.
     """
     loss: Optional[torch.FloatTensor] = None
     logits: torch.FloatTensor = None
     hidden_states: Optional[Tuple[torch.FloatTensor]] = None
     attentions: Optional[Tuple[torch.FloatTensor]] = None
-    task_loss: Optional[float] = None
-    er_loss: Optional[float] = None
-    lambda_er: Optional[float] = None
+    task_loss: Optional[torch.FloatTensor] = None
+    er_loss: Optional[torch.FloatTensor] = None
+    lambda_er: Optional[torch.FloatTensor] = None
 
 class CustomClassificationHead(nn.Module):
     """Head for sentence-level classification tasks."""
@@ -171,14 +172,15 @@ class ScamClassifier(torch.nn.Module):
             return ((final_loss,) + output) if final_loss is not None else output
 
         # Return component losses in our custom output class
+        # Convert to tensors for DataParallel compatibility
         return ScamClassifierOutput(
             loss=final_loss,
             logits=logits,
             hidden_states=outputs.hidden_states,
             attentions=outputs.attentions,
-            task_loss=task_loss.item() if task_loss is not None else None,
-            er_loss=self.last_er_loss if hasattr(self, 'last_er_loss') else None,
-            lambda_er=self.lambda_er
+            task_loss=task_loss.detach() if task_loss is not None else None,
+            er_loss=torch.tensor(self.last_er_loss, device=logits.device) if hasattr(self, 'last_er_loss') else None,
+            lambda_er=torch.tensor(self.lambda_er, device=logits.device)
         )
     
     def aggregate_attention(self, attentions, attention_mask, top_layer_only=True, scaling=100.0):
@@ -327,9 +329,10 @@ class ERTrainer(Trainer):
         
         # Extract component losses from our custom output class
         if hasattr(outputs, 'task_loss') and outputs.task_loss is not None:
-            self.current_task_loss = float(outputs.task_loss)
-            self.current_er_loss = float(outputs.er_loss) if outputs.er_loss is not None else 0.0
-            self.current_lambda_er = float(outputs.lambda_er) if outputs.lambda_er is not None else 0.0
+            # Convert tensors to floats (handle both scalar tensors and regular tensors)
+            self.current_task_loss = float(outputs.task_loss.mean().item() if outputs.task_loss.dim() > 0 else outputs.task_loss.item())
+            self.current_er_loss = float(outputs.er_loss.mean().item() if outputs.er_loss.dim() > 0 else outputs.er_loss.item()) if outputs.er_loss is not None else 0.0
+            self.current_lambda_er = float(outputs.lambda_er.mean().item() if outputs.lambda_er.dim() > 0 else outputs.lambda_er.item()) if outputs.lambda_er is not None else 0.0
             print(f"[DEBUG] Extracted component losses: task={self.current_task_loss}, er={self.current_er_loss}, lambda={self.current_lambda_er}")
         else:
             print(f"[DEBUG] Component losses not found in outputs (type: {type(outputs)})")
@@ -360,8 +363,11 @@ class ERTrainer(Trainer):
                 self._eval_task_losses = []
             if not hasattr(self, '_eval_er_losses'):
                 self._eval_er_losses = []
-            self._eval_task_losses.append(float(outputs.task_loss))
-            self._eval_er_losses.append(float(outputs.er_loss) if outputs.er_loss is not None else 0.0)
+            # Convert tensors to floats
+            task_loss_val = float(outputs.task_loss.mean().item() if outputs.task_loss.dim() > 0 else outputs.task_loss.item())
+            er_loss_val = float(outputs.er_loss.mean().item() if outputs.er_loss.dim() > 0 else outputs.er_loss.item()) if outputs.er_loss is not None else 0.0
+            self._eval_task_losses.append(task_loss_val)
+            self._eval_er_losses.append(er_loss_val)
         
         result = super().prediction_step(
             model, inputs, prediction_loss_only, ignore_keys
