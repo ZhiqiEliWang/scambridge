@@ -344,6 +344,9 @@ class ERTrainer(Trainer):
         """
         # Always inject task/er losses if available, regardless of what's in logs
         if hasattr(self, 'model') and hasattr(self.model, 'last_task_loss') and hasattr(self.model, 'last_er_loss'):
+            print(f"Logging task loss: {self.model.last_task_loss}")
+            print(f"Logging er loss: {self.model.last_er_loss}")
+            print(f"Logging lambda er: {self.model.lambda_er}")
             logs['task_loss'] = float(self.model.last_task_loss)
             logs['er_loss'] = float(self.model.last_er_loss)
             logs['lambda_er'] = float(self.model.lambda_er)
