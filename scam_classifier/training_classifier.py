@@ -1,9 +1,12 @@
+import os
+# Set tokenizers parallelism to false to avoid warnings when forking
+os.environ["TOKENIZERS_PARALLELISM"] = "false"
+
 from transformers.modeling_outputs import SequenceClassifierOutput
 from transformers import AutoModelForSequenceClassification, AutoConfig, AutoTokenizer
 from transformers import Trainer, TrainingArguments
 import torch
 from datasets import load_from_disk
-import os
 import numpy as np
 import hydra
 from hydra.utils import to_absolute_path
@@ -134,7 +137,8 @@ class ScamClassifier(torch.nn.Module):
             er_loss = self.compute_er_loss(
                 attribution, feature_score, attention_mask
             )
-            
+
+            print(f"ER loss: {er_loss.item()}")
             # Always store ER loss for tracking
             self.last_er_loss = er_loss.item()
             
