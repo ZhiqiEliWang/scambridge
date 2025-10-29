@@ -50,6 +50,10 @@ def main(cfg: DictConfig):
 
     train_ds, test_ds = dataset["train"], dataset["test"]
 
+    # save train and test datasets
+    train_ds.save_to_disk(os.path.join(cfg.training.output_path, "train"))
+    test_ds.save_to_disk(os.path.join(cfg.training.output_path, "test"))
+
     # dataset structure: {message, labels, sentences, feature_scores}
     # message: str
     # labels: int
@@ -117,7 +121,7 @@ def main(cfg: DictConfig):
         fp16=cfg.training.fp16,
         dataloader_num_workers=cfg.training.dataloader_num_workers,
         remove_unused_columns=False,
-        label_names=["labels"],
+        label_names=["label"],
         report_to=["wandb"] if cfg.use_wandb else "none",
     )
     
@@ -163,7 +167,7 @@ def main(cfg: DictConfig):
             "learning_rate": cfg.training.learning_rate,
             "batch_size": cfg.training.per_device_train_batch_size,
             "max_length": cfg.dataset.max_length,
-            "datasets": cfg.dataset.names,
+            "dataset": cfg.dataset.name,
             "hydra_config_resolved": OmegaConf.to_yaml(cfg)
         }, allow_val_change=True)
         

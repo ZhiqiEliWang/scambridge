@@ -15,6 +15,7 @@ wandb_tags:
 
 # Data configuration
 dataset:
+  name: "psyscam_hybrid_llm_annotated_rationale"
   train_ratio: 0.8
   max_length: 512
   pt_to_extract:
@@ -35,9 +36,9 @@ model:
 # Training configuration
 training:
   output_path: ${work_dir}
-  num_train_epochs: 3
-  per_device_train_batch_size: 8
-  per_device_eval_batch_size: 8
+  num_train_epochs: 20
+  per_device_train_batch_size: 32
+  per_device_eval_batch_size: 32
   gradient_accumulation_steps: 1
   warmup_ratio: 0.1
   learning_rate: 2.0e-5
