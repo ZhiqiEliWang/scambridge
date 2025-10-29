@@ -734,7 +734,7 @@ def main(cfg: DictConfig):
         attribution_type=cfg.model.attribution_type,
         num_labels=cfg.model.num_labels,
         lambda_er=cfg.model.lambda_er,
-        er_loss_function=cfg.model.er_loss_function
+        er_loss_function=cfg.model.er_loss_function,
         rational_scaling_factor=cfg.model.rational_scaling_factor
     )
 
