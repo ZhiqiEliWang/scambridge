@@ -138,7 +138,6 @@ class ScamClassifier(torch.nn.Module):
                 attribution, feature_score, attention_mask
             )
 
-            print(f"ER loss: {er_loss.item()}")
             # Always store ER loss for tracking
             self.last_er_loss = er_loss.item()
             
@@ -304,14 +303,7 @@ class ERTrainer(Trainer):
         
         loss = outputs.loss if hasattr(outputs, 'loss') else outputs[0]
         
-        # Log individual losses if available
-        if hasattr(model, 'last_task_loss') and hasattr(model, 'last_er_loss'):
-            self.log({
-                "train/task_loss": model.last_task_loss,
-                "train/er_loss": model.last_er_loss,
-                "train/total_loss": loss.item(),
-                "train/lambda_er": model.lambda_er
-            })
+        # Don't log here - let the log() method handle it at the right intervals
         
         return (loss, outputs) if return_outputs else loss
 
@@ -348,14 +340,16 @@ class ERTrainer(Trainer):
     
     def log(self, logs, start_time=None):
         """
-        Override log method to add wandb logging while matching base signature.
+        Override log method to inject component losses at the trainer's logging intervals.
         """
-        # Inject task/er losses if available
+        # Always inject task/er losses if available, regardless of what's in logs
         if hasattr(self, 'model') and hasattr(self.model, 'last_task_loss') and hasattr(self.model, 'last_er_loss'):
+            logs['task_loss'] = float(self.model.last_task_loss)
+            logs['er_loss'] = float(self.model.last_er_loss)
+            logs['lambda_er'] = float(self.model.lambda_er)
+            # Also log the total loss if 'loss' is present
             if 'loss' in logs:
-                logs['task_loss'] = self.model.last_task_loss
-                logs['er_loss'] = self.model.last_er_loss
-                logs['total_loss'] = logs.get('loss')
+                logs['total_loss'] = float(logs['loss'])
 
         # Call parent with expected positional args
         super().log(logs, start_time)
@@ -389,9 +383,9 @@ class ERTrainer(Trainer):
         # Use our custom save_pretrained method
         self.model.save_pretrained(output_dir)
         
-        # Save tokenizer if available
-        if self.tokenizer is not None:
-            self.tokenizer.save_pretrained(output_dir)
+        # Save tokenizer/processing_class if available
+        if self.processing_class is not None:
+            self.processing_class.save_pretrained(output_dir)
         
         # Save training args
         torch.save(self.args, os.path.join(output_dir, "training_args.bin"))

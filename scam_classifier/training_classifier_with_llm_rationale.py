@@ -35,11 +35,6 @@ def main(cfg: DictConfig):
         # Add the config file to the artifact
         config_artifact.add_file(tmp_file_path, "hydra_config.yaml")
         
-        # Also try to add the original config file if it exists
-        original_config_path = "config/scam_classifier/default.yaml"
-        if os.path.exists(original_config_path):
-            config_artifact.add_file(original_config_path, "original_config.yaml")
-        
         wandb.log_artifact(config_artifact)
         
         # Clean up the temporary file
