@@ -202,7 +202,7 @@ def load_llm_annotated_pt_rationale(dataset_path: str, pt_to_extract: List[str])
         raise ValueError(f"Invalid dataset path: {dataset_path}")
     dataset = Dataset.from_dict({
         "text": all_messages,
-        "label": all_labels,
+        "labels": all_labels,
         "chunks": all_chunks,
         "feature_score_aggregated": all_feature_scores
     }) # the naming is misleading but it's because the training script assumes the column name is "feature_score_aggregated"

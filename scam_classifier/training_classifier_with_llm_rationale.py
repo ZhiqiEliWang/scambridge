@@ -121,7 +121,7 @@ def main(cfg: DictConfig):
         fp16=cfg.training.fp16,
         dataloader_num_workers=cfg.training.dataloader_num_workers,
         remove_unused_columns=False,
-        label_names=["label"],
+        label_names=["labels"],
         report_to=["wandb"] if cfg.use_wandb else "none",
     )
     
