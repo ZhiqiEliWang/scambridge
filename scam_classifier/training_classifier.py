@@ -318,6 +318,8 @@ class ERTrainer(Trainer):
         loss = outputs.loss if hasattr(outputs, 'loss') else outputs[0]
         
         # Extract component losses from outputs (handles DataParallel)
+        print(f"[DEBUG] type(outputs): {type(outputs)}")
+        print(f"[DEBUG] outputs keys/attrs: {dir(outputs) if hasattr(outputs, '__dict__') else 'no __dict__'}")
         print(f"[DEBUG] hasattr(outputs, 'task_loss'): {hasattr(outputs, 'task_loss')}")
         if hasattr(outputs, 'task_loss'):
             print(f"[DEBUG] outputs.task_loss: {outputs.task_loss}")
