@@ -2,7 +2,7 @@ import os
 # Set tokenizers parallelism to false to avoid warnings when forking
 os.environ["TOKENIZERS_PARALLELISM"] = "false"
 
-from transformers.modeling_outputs import SequenceClassifierOutput
+from transformers.modeling_outputs import SequenceClassifierOutput, ModelOutput
 from transformers import AutoModelForSequenceClassification, AutoConfig, AutoTokenizer
 from transformers import Trainer, TrainingArguments
 import torch
@@ -13,8 +13,8 @@ from hydra.utils import to_absolute_path
 from omegaconf import DictConfig, OmegaConf
 import torch.nn as nn
 from torch.nn import CrossEntropyLoss
-from typing import Any, Optional, Union
-from dataclasses import dataclass
+from typing import Any, Optional, Union, Tuple
+from dataclasses import dataclass, field
 import wandb
 import tempfile
 from collections import Counter
@@ -26,6 +26,19 @@ from data.dataset import load_hf_dataset
 # all supported attribution types
 ATT_TYPE = ["top_layer_attn"]
 EXT_TYPE = ["ZeroShotClassifier", "AttributionExtractor"]
+
+@dataclass
+class ScamClassifierOutput(ModelOutput):
+    """
+    Custom output class that extends SequenceClassifierOutput with component losses.
+    """
+    loss: Optional[torch.FloatTensor] = None
+    logits: torch.FloatTensor = None
+    hidden_states: Optional[Tuple[torch.FloatTensor]] = None
+    attentions: Optional[Tuple[torch.FloatTensor]] = None
+    task_loss: Optional[float] = None
+    er_loss: Optional[float] = None
+    lambda_er: Optional[float] = None
 
 class CustomClassificationHead(nn.Module):
     """Head for sentence-level classification tasks."""
@@ -157,21 +170,16 @@ class ScamClassifier(torch.nn.Module):
             output = (logits,) + outputs[2:]
             return ((final_loss,) + output) if final_loss is not None else output
 
-        # Return component losses in the output for logging
-        # We add them as a custom dict that can be extracted
-        result = SequenceClassifierOutput(
+        # Return component losses in our custom output class
+        return ScamClassifierOutput(
             loss=final_loss,
             logits=logits,
             hidden_states=outputs.hidden_states,
             attentions=outputs.attentions,
+            task_loss=task_loss.item() if task_loss is not None else None,
+            er_loss=self.last_er_loss if hasattr(self, 'last_er_loss') else None,
+            lambda_er=self.lambda_er
         )
-        
-        # Attach component losses to the result for extraction in compute_loss
-        result.task_loss = task_loss.item() if task_loss is not None else None
-        result.er_loss = self.last_er_loss if hasattr(self, 'last_er_loss') else None
-        result.lambda_er = self.lambda_er
-        
-        return result
     
     def aggregate_attention(self, attentions, attention_mask, top_layer_only=True, scaling=100.0):
         """
@@ -317,20 +325,14 @@ class ERTrainer(Trainer):
         
         loss = outputs.loss if hasattr(outputs, 'loss') else outputs[0]
         
-        # Extract component losses from outputs (handles DataParallel)
-        print(f"[DEBUG] type(outputs): {type(outputs)}")
-        print(f"[DEBUG] outputs keys/attrs: {dir(outputs) if hasattr(outputs, '__dict__') else 'no __dict__'}")
-        print(f"[DEBUG] hasattr(outputs, 'task_loss'): {hasattr(outputs, 'task_loss')}")
-        if hasattr(outputs, 'task_loss'):
-            print(f"[DEBUG] outputs.task_loss: {outputs.task_loss}")
-        
+        # Extract component losses from our custom output class
         if hasattr(outputs, 'task_loss') and outputs.task_loss is not None:
             self.current_task_loss = float(outputs.task_loss)
             self.current_er_loss = float(outputs.er_loss) if outputs.er_loss is not None else 0.0
-            self.current_lambda_er = float(outputs.lambda_er)
-            print(f"[DEBUG] Stored: task_loss={self.current_task_loss}, er_loss={self.current_er_loss}, lambda_er={self.current_lambda_er}")
+            self.current_lambda_er = float(outputs.lambda_er) if outputs.lambda_er is not None else 0.0
+            print(f"[DEBUG] Extracted component losses: task={self.current_task_loss}, er={self.current_er_loss}, lambda={self.current_lambda_er}")
         else:
-            print(f"[DEBUG] Component losses not found in outputs!")
+            print(f"[DEBUG] Component losses not found in outputs (type: {type(outputs)})")
         
         return (loss, outputs) if return_outputs else loss
 
