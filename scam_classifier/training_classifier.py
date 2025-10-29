@@ -303,7 +303,13 @@ class ERTrainer(Trainer):
         
         loss = outputs.loss if hasattr(outputs, 'loss') else outputs[0]
         
-        # Don't log here - let the log() method handle it at the right intervals
+        # Check if model has the attributes after forward pass
+        actual_model = model.module if hasattr(model, 'module') else model
+        print(f"[DEBUG compute_loss] After forward, hasattr last_task_loss: {hasattr(actual_model, 'last_task_loss')}")
+        if hasattr(actual_model, 'last_task_loss'):
+            print(f"[DEBUG compute_loss] last_task_loss = {actual_model.last_task_loss}")
+        if hasattr(actual_model, 'last_er_loss'):
+            print(f"[DEBUG compute_loss] last_er_loss = {actual_model.last_er_loss}")
         
         return (loss, outputs) if return_outputs else loss
 
@@ -342,17 +348,33 @@ class ERTrainer(Trainer):
         """
         Override log method to inject component losses at the trainer's logging intervals.
         """
+        print(f"[DEBUG] log() called with logs: {logs.keys()}")
+        print(f"[DEBUG] hasattr(self, 'model'): {hasattr(self, 'model')}")
+        
+        # Get the actual model (unwrap if needed)
+        model = self.model
+        if hasattr(model, 'module'):
+            # Model is wrapped (e.g., DataParallel, DistributedDataParallel)
+            model = model.module
+            print(f"[DEBUG] Model was wrapped, unwrapped to: {type(model)}")
+        
+        print(f"[DEBUG] Model type: {type(model)}")
+        print(f"[DEBUG] hasattr(model, 'last_task_loss'): {hasattr(model, 'last_task_loss')}")
+        print(f"[DEBUG] hasattr(model, 'last_er_loss'): {hasattr(model, 'last_er_loss')}")
+        
         # Always inject task/er losses if available, regardless of what's in logs
-        if hasattr(self, 'model') and hasattr(self.model, 'last_task_loss') and hasattr(self.model, 'last_er_loss'):
-            print(f"Logging task loss: {self.model.last_task_loss}")
-            print(f"Logging er loss: {self.model.last_er_loss}")
-            print(f"Logging lambda er: {self.model.lambda_er}")
-            logs['task_loss'] = float(self.model.last_task_loss)
-            logs['er_loss'] = float(self.model.last_er_loss)
-            logs['lambda_er'] = float(self.model.lambda_er)
+        if hasattr(model, 'last_task_loss') and hasattr(model, 'last_er_loss'):
+            print(f"[DEBUG] Logging task loss: {model.last_task_loss}")
+            print(f"[DEBUG] Logging er loss: {model.last_er_loss}")
+            print(f"[DEBUG] Logging lambda er: {model.lambda_er}")
+            logs['task_loss'] = float(model.last_task_loss)
+            logs['er_loss'] = float(model.last_er_loss)
+            logs['lambda_er'] = float(model.lambda_er)
             # Also log the total loss if 'loss' is present
             if 'loss' in logs:
                 logs['total_loss'] = float(logs['loss'])
+        else:
+            print(f"[DEBUG] Model attributes not found!")
 
         # Call parent with expected positional args
         super().log(logs, start_time)
