@@ -200,21 +200,6 @@ class ScamClassifier(torch.nn.Module):
         # Get attention from [CLS] token (index 0) to all other tokens
         cls_attention = avg_attention[:, 0, :]  # (batch, seq_len)
         
-        eps = 1e-8
-        
-        # Convert attention probs back to logits (approximate)
-        cls_attention = torch.clamp(cls_attention, eps, 1 - eps)
-        logits = torch.log(cls_attention)
-        
-        # Mask padding with large negative value
-        logits = torch.where(
-            attention_mask == 0,
-            torch.tensor(-1e10, device=logits.device, dtype=logits.dtype),
-            logits
-        )
-        
-        cls_attention = torch.softmax(logits, dim=-1)
-        
         return cls_attention
 
     
@@ -301,7 +286,7 @@ class ScamClassifier(torch.nn.Module):
                 json.dump(config_dict, f, indent=2)
         
     @classmethod
-    def from_pretrained(cls, save_directory, **kwargs):
+    def from_pretrained(cls, save_directory, device, **kwargs):
         """Load the model."""
         config = AutoConfig.from_pretrained(save_directory)
         lambda_er = kwargs.get('lambda_er', getattr(config, 'lambda_er', 1.0))
@@ -314,7 +299,7 @@ class ScamClassifier(torch.nn.Module):
         # Load the custom classifier head's state dict
         classifier_path = os.path.join(save_directory, "classifier.pt")
         if os.path.exists(classifier_path):
-            model.classifier.load_state_dict(torch.load(classifier_path))
+            model.classifier.load_state_dict(torch.load(classifier_path, map_location=device))
 
         return model
     
@@ -735,7 +720,6 @@ def main(cfg: DictConfig):
         num_labels=cfg.model.num_labels,
         lambda_er=cfg.model.lambda_er,
         er_loss_function=cfg.model.er_loss_function,
-        rational_scaling_factor=cfg.model.rational_scaling_factor
     )
 
 

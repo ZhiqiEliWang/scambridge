@@ -15,7 +15,7 @@ from transformers import AutoTokenizer
 from scam_classifier.training_classifier import ScamClassifier
 
 
-DEFAULT_MODEL_PATH = "outputs/scam_classifier_wtp_sentence"
+DEFAULT_MODEL_PATH = "outputs/scam_classifier_llm_annotated_rationale_mse"
 DEFAULT_FEATURES: List[str] = [
     "Authority and Impersonation",
     "Phantom Riches",
@@ -199,7 +199,7 @@ def run(
     tokenizer = AutoTokenizer.from_pretrained(model_path)
 
     print("Loading model from:", model_path)
-    model = ScamClassifier.from_pretrained(model_path, attribution_type="top_layer_attn")
+    model = ScamClassifier.from_pretrained(model_path, device=device, attribution_type="top_layer_attn")
     model.eval()
     model.to(device)
 
@@ -248,13 +248,14 @@ def run(
     title = f"Prediction: {pred_name} (p_scam={probs[1]:.3f})"
     visualize_token_attentions(tokens, (cls_attn if cls_attn is not None else np.zeros(len(tokens))), attn_pdf_path, title)
     print("Saved:", attn_pdf_path)
-
+    
 
 
 def parse_args() -> argparse.Namespace:
+    default_text = """s[Client Name], this is Emma from your financial advising team. Following up on our meeting, I've prepared the investment portfolio options we discussed. Is now a good time for a quick call to go over them?"""
     p = argparse.ArgumentParser(description="Scam classifier evaluation and rationale visualization")
-    src = p.add_mutually_exclusive_group(required=True)
-    src.add_argument("--text", type=str, help="Input text to analyze")
+    src = p.add_mutually_exclusive_group(required=False)
+    src.add_argument("--text", type=str, default=default_text, help="Input text to analyze")
     src.add_argument("--text-file", type=str, help="Path to a text file to analyze")
     p.add_argument("--model-path", type=str, default=DEFAULT_MODEL_PATH, help="Path to saved classifier model directory")
     p.add_argument("--out-dir", type=str, default="results/visualize_single", help="Directory to save outputs")
