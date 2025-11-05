@@ -32,7 +32,7 @@ model:
   lambda_er: 1.0 # Weight for the rationale loss (ER loss)
   num_labels: 2
   attribution_type: "top_layer_attn"
-  er_loss_function: "mae"
+  er_loss_function: "mse"
 
 # Training configuration
 training:
@@ -47,8 +47,8 @@ training:
   # --- Arguments for transformers.TrainingArguments ---
   # These are passed directly. You can add others as needed.
   eval_strategy: "epoch"
-  save_strategy: "epoch"
-  save_total_limit: 3
+  save_strategy: "no"
+  save_total_limit: 1
   metric_for_best_model: "accuracy"
   greater_is_better: true
   fp16: true # Set to false if you are not using a CUDA-enabled GPU

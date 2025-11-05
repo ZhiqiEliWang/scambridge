@@ -128,6 +128,22 @@ class ScamClassifier(torch.nn.Module):
         task_loss = None
         er_loss = None
         total_loss = None
+        
+        # Create a mask for special tokens ([CLS] and [SEP])
+        # [CLS] is always the first token (index 0) and [SEP] is always the last non-padding token
+        batch_size, seq_len = input_ids.shape
+        special_tokens_mask = torch.zeros_like(input_ids, dtype=torch.bool)
+        special_tokens_mask[:, 0] = True  # [CLS] is always at position 0
+        
+        # Find [SEP] position for each sequence (last non-padding token)
+        seq_lengths = attention_mask.sum(dim=1)  # Length of each sequence (including special tokens)
+        for i in range(batch_size):
+            sep_position = seq_lengths[i] - 1  # [SEP] is at the last position before padding
+            special_tokens_mask[i, sep_position] = True
+        
+        # We want to MASK OUT special tokens, so invert the mask.
+        # `True` where it is NOT a special token.
+        non_special_tokens_mask = ~special_tokens_mask
 
         # Compute task loss
         if labels is not None:
@@ -147,7 +163,8 @@ class ScamClassifier(torch.nn.Module):
                 raise ValueError(f"Invalid attribution type: {self.attribution_type}")
             
             er_loss = self.compute_er_loss(
-                attribution, feature_score, attention_mask, self.er_loss_function
+                attribution, feature_score, attention_mask, self.er_loss_function,
+                non_special_tokens_mask=non_special_tokens_mask
             )
 
             # Store for instance tracking (may not work with DataParallel)
@@ -203,7 +220,7 @@ class ScamClassifier(torch.nn.Module):
         return cls_attention
 
     
-    def compute_er_loss(self, attributions, rationales, attention_mask, er_loss_function, rational_scaling_factor=100.0):
+    def compute_er_loss(self, attributions, rationales, attention_mask, er_loss_function, rational_scaling_factor=100.0, non_special_tokens_mask=None):
         """
         Compute ER divergence between model attention and rationales.
 
@@ -215,9 +232,15 @@ class ScamClassifier(torch.nn.Module):
         rationales = rationales.float()
         attributions = rational_scaling_factor * attributions
 
-        # Mask out padding tokens
-        attributions = attributions * attention_mask.float()
-        rationales = rationales * attention_mask.float()
+        # Combine attention_mask with non_special_tokens_mask if provided
+        if non_special_tokens_mask is not None:
+            combined_mask = attention_mask.float() * non_special_tokens_mask.float()
+        else:
+            combined_mask = attention_mask.float()
+
+        # Mask out padding tokens AND special tokens
+        attributions = attributions * combined_mask
+        rationales = rationales * combined_mask
         
         # Add small epsilon for numerical stability
         eps = 1e-8
@@ -226,7 +249,7 @@ class ScamClassifier(torch.nn.Module):
             # For KL divergence, normalize to probability distributions
             # Mask out padding tokens before softmax
             attributions_masked = attributions.clone()
-            attributions_masked[attention_mask == 0] = -1e6
+            attributions_masked[combined_mask == 0] = -1e6
             model_probs = F.softmax(attributions_masked, dim=-1)
             
             # Transform rationale to distribution (scale uniformly by rationale_sum)
@@ -237,7 +260,7 @@ class ScamClassifier(torch.nn.Module):
             model_probs_clamped = model_probs.clamp(min=eps)
             log_model_probs = torch.log(model_probs_clamped)
             kl_div = KLDivLoss(reduction='none')(log_model_probs, target_probs)
-            kl_div = kl_div * attention_mask.float()
+            kl_div = kl_div * combined_mask
             loss = kl_div
         elif er_loss_function in ['mse', 'l1', 'l2', 'mae']:
             # For MSE/L1, apply sigmoid to get values in [0,1]
@@ -246,18 +269,18 @@ class ScamClassifier(torch.nn.Module):
             if er_loss_function == "mae" or er_loss_function == "l1":
                 # Compute L1 loss
                 mae = L1Loss(reduction='none')(attributions_sigmoid, rationales)
-                mae = mae * attention_mask.float()
+                mae = mae * combined_mask
                 loss = mae
             elif er_loss_function == "mse" or er_loss_function == "l2":
                 # Compute MSE
                 mse = MSELoss(reduction='none')(attributions_sigmoid, rationales)
-                mse = mse * attention_mask.float()
+                mse = mse * combined_mask
                 loss = mse
         else:
             raise ValueError(f"Invalid ER loss function: {er_loss_function}")
 
-        num_tokens = attention_mask.float().sum()
-        loss = loss.sum() / num_tokens
+        num_tokens = combined_mask.sum()
+        loss = loss.sum() / (num_tokens + eps)
 
         return loss
     

@@ -1,14 +1,20 @@
 # Configuration for the scam classification task
 defaults:
-  - _self_
   - base
+  - _self_
 
 task: scam_classification
-llm: gemini/gemini-2.5-flash
-generation_schema: scam_classification # scam_classification_reasoning if we want reasoning
+# llm: gemini/gemini-2.5-flash
+llm: ollama/gpt-oss:20b
+# generation_schema: scam_classification # scam_classification_reasoning if we want reasoning
+generation_schema: scam_classification_reasoning
 dataset: "psyscam_hybrid"
 cache_system_prompt: true
 output_directory: results/llm_query
-output_file: scam_classification_results_psyscam.jsonl
+output_file: scam_classification_results_psyscam_gpt_oss_20b_reduced_fp.jsonl
+
+# template: apply_scam_classification_template
+template: apply_scam_classification_template_reduced_fp
+
 
 test: false

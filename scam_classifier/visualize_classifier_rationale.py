@@ -15,7 +15,8 @@ from transformers import AutoTokenizer
 from scam_classifier.training_classifier import ScamClassifier
 
 
-DEFAULT_MODEL_PATH = "outputs/scam_classifier_llm_annotated_rationale_mse"
+DEFAULT_MODEL_PATH = "outputs/scam_classifier_llm_annotated_rationale_ucisms_mse"
+# DEFAULT_MODEL_PATH = "outputs/scam_classifier_llm_annotated_rationale_psyscam_keyword_pt"
 DEFAULT_FEATURES: List[str] = [
     "Authority and Impersonation",
     "Phantom Riches",
@@ -252,7 +253,9 @@ def run(
 
 
 def parse_args() -> argparse.Namespace:
-    default_text = """s[Client Name], this is Emma from your financial advising team. Following up on our meeting, I've prepared the investment portfolio options we discussed. Is now a good time for a quick call to go over them?"""
+    default_text = """Sign up to get a free $500 bonus, click the link below: https://www.google.com"""
+    # default_text = """Congrats! 1 year special cinema pass for 2 is yours. call 09061209465 now! C Suprman V, Matrix3, StarWars3, etc all 4 FREE! bx420-ip4-5we. 150pm. Dont miss out! """
+    # default_text = """[ client name ], this is emma from your financial advising team. following up on our meeting, i ' ve prepared the investment portfolio options we discussed. is now a good time for a quick call to go over them?"""
     p = argparse.ArgumentParser(description="Scam classifier evaluation and rationale visualization")
     src = p.add_mutually_exclusive_group(required=False)
     src.add_argument("--text", type=str, default=default_text, help="Input text to analyze")

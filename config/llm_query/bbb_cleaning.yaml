@@ -1,0 +1,17 @@
+# Configuration for the scam classification task
+defaults:
+  - base
+  - _self_
+
+task: scam_cleaning
+# llm: gemini/gemini-2.5-flash
+llm: ollama/gpt-oss:120b
+generation_schema: scam_cleaning
+input_file: data/bbb_data/bbb_2020_2025_sample_2000.jsonl
+cache_system_prompt: true
+output_directory: results/llm_query
+output_file: bbb_cleaned_gpt_oss_120b_2000.jsonl
+
+template: apply_scam_cleaning_template
+
+test: false

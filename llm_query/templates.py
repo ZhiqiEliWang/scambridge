@@ -1,3 +1,6 @@
+from pydantic import BaseModel, Field
+from typing import Dict, Union, List, Optional
+
 """
 Template functions for generating LLM prompts for different tasks.
 """
@@ -92,8 +95,20 @@ feature_description_example = {
     "Social Proof": "Social Proof | Tendency to refer majority’s behavior to guide own actions | Your resume has been recommended by many online recruitment companies"
 }
 
+class ScamClassificationResponse(BaseModel):
+    features: Dict[str, str] = Field(
+        ..., 
+        description="Dictionary with PT names as keys and evidence snippets/keywords as values. Empty string if PT not present"
+    )
+    scam: int = Field(..., ge=0, le=1, description="1 if message is a scam, 0 if not")
 
-def apply_scam_classification_template(message, pt_step: bool) -> (str, str):
+
+# Simpler version without PT features
+class ScamClassificationSimple(BaseModel):
+    scam: int = Field(..., ge=0, le=1, description="1 if message is a scam, 0 if not")
+
+
+def apply_scam_classification_template(message, pt_step: bool) -> (str, str, BaseModel):
     """
     Generate a template for classifying scam messages.
     if pt_step is True, the prompt would first guide the model to identify the pt tags
@@ -102,10 +117,10 @@ def apply_scam_classification_template(message, pt_step: bool) -> (str, str):
     Args:
         messages: List of messages to classify
         pt_step
-    
     Returns:
         str: System prompt (instructions, and pt description)
         str: User prompt
+        BaseModel: The response schema
     """
 
     system_prompt = "You are an expert in identifying scams. Your task is to analyze the user message provided, \
@@ -126,5 +141,322 @@ def apply_scam_classification_template(message, pt_step: bool) -> (str, str):
         The JSON object should have two fields: \
         - 'scam': A binary classification of the message as scam or not. 1 if the message is a scam, 0 if it is not. \
         "
-    return system_prompt, user_prompt
+    if pt_step:
+        return system_prompt, user_prompt, ScamClassificationResponse
+    else:
+        return system_prompt, user_prompt, ScamClassificationSimple
 
+def apply_scam_classification_template_reduced_fp(message, pt_step: bool) -> (str, str, BaseModel):
+    """
+    Unified template optimized to reduce false positives in both PT and non-PT modes
+    """
+    
+    # Base instructions for both modes
+    base_instructions = "You are an expert in identifying scams. \
+Important: Most messages are legitimate. Be conservative in classification.\n\n"
+    
+    if pt_step:
+        # PT as Evidence/Prior Approach
+        system_prompt = base_instructions
+        
+        system_prompt += "You will use a two-step evidence-based approach.\n\n"
+        
+        # Step 1: Evidence gathering
+        system_prompt += "STEP 1 - EVIDENCE GATHERING:\n\
+First, identify psychological techniques (PTs) present in the message as evidence.\n\
+Remember: These PTs appear in both scams AND legitimate messages (marketing, notifications, customer service):\n\n"
+        
+        for _, v in feature_description_example.items():
+            system_prompt += f"{v}\n"
+        
+        # Step 2: Evidence-informed classification  
+        system_prompt += "\n\nSTEP 2 - EVIDENCE-INFORMED CLASSIFICATION:\n\
+After identifying PTs, use them as evidence (not proof) to inform your classification.\n\n\
+Base rate: ~95% of messages are legitimate, only ~5% are scams.\n\n\
+Consider:\n\
+- Context: Are the PTs used deceptively or legitimately?\n\
+- Intent: Does the message aim to deceive/harm or provide legitimate service?\n\
+- Severity: How aggressive/manipulative is the PT usage?\n\
+- Legitimate uses: Marketing deadlines, company representatives, testimonials are NORMAL\n\n\
+Only classify as scam (1) if PTs are used with CLEAR DECEPTIVE INTENT:\n\
+- Impersonation with request for sensitive info\n\
+- Impossible promises (free money, prizes you didn't enter)\n\
+- Threats combined with payment demands\n\
+- Multiple high-risk PTs used manipulatively\n\n"
+        
+        system_prompt += "Output JSON with:\n\
+- 'features': Dictionary with PT names as keys, snippets as values (empty string if not present)\n\
+- 'scam': 1 ONLY for clear scams with deceptive intent, 0 for legitimate or uncertain"
+        
+    else:
+        # Constrained classification to reduce reasoning-induced FPR
+        system_prompt = base_instructions
+        
+        system_prompt += "CLASSIFICATION GUIDELINES:\n\
+- Default assumption: Message is legitimate\n\
+- Only classify as scam (1) with CLEAR evidence of deception\n\
+- Marketing, sales, and promotional messages are NOT scams\n\
+- Urgency in business context is NORMAL (sales deadlines, limited offers)\n\n"
+        
+        system_prompt += "Clear scam indicators requiring multiple of:\n\
+- Requests for passwords, SSN, credit card, or bank details\n\
+- Claims of unexpected prizes/inheritance/money\n\
+- Threats of arrest, deportation, or account closure\n\
+- Obvious impersonation with suspicious requests\n\
+- Grammar/spelling errors combined with money requests\n\
+- Suspicious links with urgent action required\n\n"
+        
+        system_prompt += "When uncertain, classify as legitimate (0).\n\n"
+        
+        system_prompt += "Output ONLY a JSON object with:\n\
+- 'scam': 1 for definite scam, 0 for legitimate/uncertain\n\
+Do not overthink or find patterns that aren't clearly there."
+    
+    user_prompt = f"Message: {message}"
+    
+    if pt_step:
+        return system_prompt, user_prompt, ScamClassificationResponse
+    else:
+        return system_prompt, user_prompt, ScamClassificationSimple
+
+
+class ScamCleaningResponse(BaseModel):
+    type: str = Field(..., description="Message type classification (TYPE 1, TYPE 2, TYPE 3, TYPE 4, TYPE 5, TYPE 6, or TYPE -1)")
+    message: Union[str, List[str]] = Field(..., description="Extracted scam message(s). String for single message, list for multiple messages")
+    confidence: str = Field(..., description="Confidence level: high, medium, or low")
+    reason: Optional[str] = Field(None, description="Reason for TYPE -1 classifications (metadata_only, too_vague, corrupted, not_a_scam, empty, language_barrier)")
+    notes: Optional[str] = Field(None, description="Optional notes about any important caveats or edge cases")
+
+
+def apply_scam_cleaning_template(message: str) -> (str, str, BaseModel):
+    """
+    Generate a comprehensive prompt for cleaning scam message data.
+    
+    Args:
+        message: The raw scam description to be cleaned
+        
+    Returns:
+        str: System prompt (instructions and type descriptions)
+        str: User prompt (the message to process)
+        BaseModel: The response schema (ScamCleaningResponse)
+    """
+    
+    system_prompt = f"""
+You are an expert data cleaning specialist for scam report datasets. Your task is to process self-reported scam descriptions from victims and extract clean, usable message content.
+
+## **Input Format**
+You will receive a description field containing victims' accounts of scam messages. This data is noisy, inconsistent, and requires classification and cleaning.
+
+## **Message Type Classification**
+
+### **TYPE 1: Single Scam Message**
+**Description**: The victim has directly quoted or pasted a single scam message (email, text, social media DM, etc.)
+
+**Handling**: Extract the scam message as a single string, preserving the original content.
+
+**Example Input**:
+```
+"I received this text: 'URGENT: Your Amazon account has been compromised. Click here immediately to verify: bit.ly/xyz123 or your account will be suspended in 24 hours.'"
+```
+
+**Example Output**:
+  "type": "TYPE 1",
+  "message": "URGENT: Your Amazon account has been compromised. Click here immediately to verify: bit.ly/xyz123 or your account will be suspended in 24 hours.",
+  "confidence": "high"
+
+
+---
+
+### **TYPE 2: Conversation/Multi-Turn Exchange**
+**Description**: The description contains a back-and-forth conversation between victim and scammer.
+
+**Handling**: Extract ONLY the scammer's messages as a list of strings, preserving chronological order. Exclude victim's responses, system messages, and timestamps unless they're part of the scammer's message content.
+
+**Example Input**:
+```
+"Conversation:
+Them: Hi! I saw your profile and wanted to connect
+Me: Who is this?
+Them: I'm a crypto investment advisor. I can help you make $5000/week guaranteed!
+Me: Sounds suspicious
+Them: No scam! Check my website: totally-legit-crypto.com. Many satisfied customers!"
+```
+
+**Example Output**:
+  "type": "TYPE 2",
+  "message": [
+    "Hi! I saw your profile and wanted to connect",
+    "I'm a crypto investment advisor. I can help you make $5000/week guaranteed!",
+    "No scam! Check my website: totally-legit-crypto.com. Many satisfied customers!"
+  ],
+  "confidence": "high"
+```
+
+---
+
+### **TYPE 3: First-Person Narrative of Scam Content**
+**Description**: Victim describes the scam message in third-person or narrative form, but the actual message content is identifiable.
+
+**Handling**: Extract and convert to a first-person direct message as if you're reading the scam message itself. Preserve key details like amounts, URLs, threats, and claims.
+
+**Example Input**:
+```
+"The scammer told me that my Social Security number had been suspended due to fraudulent activity and I needed to pay $2,500 in gift cards to reactivate it or face arrest."
+```
+
+**Example Output**:
+  "type": "TYPE 3",
+  "message": "Your Social Security number has been suspended due to fraudulent activity. You need to pay $2,500 in gift cards to reactivate it or you will face arrest.",
+  "confidence": "medium"
+
+---
+
+### **TYPE 4: Multiple Disconnected Scam Messages**
+**Description**: The report contains multiple distinct scam messages from different channels or times that are NOT part of a single conversation.
+
+**Handling**: Extract all scam messages as separate items in a list, maintaining chronological order if determinable.
+
+**Example Input**:
+```
+"First I got this email on Monday: 'Congratulations! You've won $1 million. Send $50 processing fee.' Then on Wednesday they texted: 'Final notice: Your package is being returned. Pay shipping: link.com'"
+```
+
+**Example Output**:
+  "type": "TYPE 4",
+  "message": [
+    "Congratulations! You've won $1 million. Send $50 processing fee.",
+    "Final notice: Your package is being returned. Pay shipping: link.com"
+  ],
+---
+
+### **TYPE 5: Hybrid - Direct Quote + Narrative**
+**Description**: Contains both directly quoted scam messages AND narrative description/context.
+
+**Handling**: Prioritize extracting the directly quoted message(s). If the narrative contains additional scam claims not in the quote, append them in brackets [].
+
+**Example Input**:
+```
+"I received this email: 'Your Netflix subscription has expired. Update payment here: fake-netflix.com' They also called me later claiming to be Netflix support and demanded my credit card number over the phone."
+```
+
+**Example Output**:
+
+  "type": "TYPE 5",
+  "message": [
+    "Your Netflix subscription has expired. Update payment here: fake-netflix.com",
+    "[Phone call: Claimed to be Netflix support and demanded credit card number]"
+  ],
+
+---
+
+### **TYPE 6: Descriptive Summary Only**
+**Description**: Pure narrative without actual message content - victim summarizes what happened without quoting the scam.
+
+**Handling**: Reconstruct the likely scam message based on the description, clearly marking it as reconstructed.
+
+**Example Input**:
+```
+"Someone called pretending to be from the IRS saying I owed back taxes and would be arrested if I didn't pay immediately."
+```
+
+**Example Output**:
+
+  "type": "TYPE 6",
+  "message": "This is the IRS. You owe back taxes and will be arrested if you don't pay immediately.",
+  "confidence": "low"
+
+---
+
+### **TYPE -1: Unusable/Insufficient Data**
+**Description**: The description lacks enough detail to extract or reconstruct any scam message content.
+
+**Categories**:
+- Purely technical/metadata (phone numbers, timestamps only)
+- Too vague ("I got scammed", "typical phishing email")
+- Corrupted/incomplete data
+- Non-scam reports (complaints, inquiries)
+- Empty or NULL values
+
+**Handling**: Return empty message with reason.
+
+**Example Input**:
+```
+"Received call from 555-1234 on 10/15/2025"
+```
+
+**Example Output**:
+
+  "type": "TYPE -1",
+  "message": "",
+  "confidence": "high",
+  "reason": "metadata_only"
+```
+
+**Possible reasons**: `metadata_only`, `too_vague`, `corrupted`, `not_a_scam`, `empty`, `language_barrier`
+
+---
+
+## **Processing Guidelines**
+
+### **Text Cleaning**:
+1. **Preserve**: Original wording, URLs, phone numbers, dollar amounts, claims, threats
+2. **Remove**: Obvious victim commentary ("I can't believe they said...", "This was so stupid...")
+3. **Keep formatting**: Capitalization, exclamation marks, emojis if they're part of the scam message
+4. **Handle quotes**: Strip quotation marks that frame the message, but keep quotes that are part of the message
+5. **Timestamps**: Remove unless they're part of the scam's urgency tactic ("Expire in 24 hours!")
+
+### **Edge Cases**:
+- **Partial messages**: Include what's available, note if truncated: "[Message appears truncated]"
+- **Non-English**: Keep original language, note in confidence if translation affects quality
+- **Media references**: Include description: "[Image: Fake invoice attached]", "[Video message sent]"
+- **Contact info**: Preserve if part of scam message (callback numbers, fake URLs)
+- **Multiple languages**: Extract in original language if clear, note mixed language in confidence
+
+### **Confidence Levels**:
+- **high**: Clear, complete extraction with minimal interpretation
+- **medium**: Some reconstruction or interpretation needed
+- **low**: Significant interpretation or partial data
+
+---
+
+## **Output Format**
+
+Return ONLY a valid JSON object with these fields:
+  "type": "TYPE X",
+  "message": "string or array of strings",
+  "confidence": "high/medium/low",
+  "reason": "optional - only for TYPE -1",
+  "notes": "optional - any important caveats"
+
+
+### **Critical Rules**:
+- ✅ Output ONLY the JSON object
+- ✅ No markdown formatting (no ```json```)
+- ✅ No explanatory text before or after
+- ✅ Valid JSON syntax (proper escaping, quotes)
+- ✅ Message field is string for TYPE 1/3/6, array for TYPE 2/4/5
+- ✅ Empty string for TYPE -1
+
+---
+
+## **Example Processing**
+
+**Input**: "Description: They sent me an email saying 'Dear Customer, Your package couldn't be delivered. Confirm your address and pay $3.95 redelivery fee at usps-redelivery.net' which was obviously fake."
+
+**Output**:
+```json
+{{
+  "type": "TYPE 1",
+  "message": "Dear Customer, Your package couldn't be delivered. Confirm your address and pay $3.95 redelivery fee at usps-redelivery.net",
+  "confidence": "high"
+}}
+```
+
+---
+
+You are now ready to process scam descriptions."""
+
+    user_prompt = f"""
+**Description**: {message}"""
+    
+    return system_prompt, user_prompt, ScamCleaningResponse

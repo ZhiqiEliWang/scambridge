@@ -1,8 +1,12 @@
 import litellm
 from litellm import completion, get_supported_openai_params
+import ollama
+from ollama import ChatResponse
 import os
 import datetime
 import logging
+from dataclasses import dataclass
+from typing import Any, Dict
 
 # Suppress LiteLLM verbose logging
 os.environ["LITELLM_LOG"] = "ERROR"
@@ -38,14 +42,31 @@ generation_schemas = {
         "top_p": 0.9,
         "max_tokens": 4096,
         "n": 1,
-        "thinking": {"type": "disabled", "budget_tokens": 0},
+        "thinking": {"type": "disabled"},
+    },
+    "scam_cleaning": {
+        "temperature": 0.7,
+        "top_p": 0.9,
+        "max_tokens": 4096,
+        "n": 1,
+        "reasoning_effort" : "low",
     }
 }
 
-def query_gemini(user_prompt, system_prompt, model, generation_schema, cache_system_prompt: bool):
+@dataclass
+class LLM_Response:
+    content: str
+    thinking: str = None
+
+
+def query_gemini(user_prompt, system_prompt, model, generation_schema, response_schema, cache_system_prompt: bool):
     os.environ["GEMINI_API_KEY"] = gemini_key
     params = get_supported_openai_params(model)
     assert "response_format" in params
+    if model == "gemini/gemini-2.5-pro" and len(system_prompt) < 8000:
+        cache_system_prompt = False # gemini-2.5-pro only cache long system prompts
+    elif model == "gemini/gemini-2.5-flash" and len(system_prompt) < 4000:
+        cache_system_prompt = False # gemini-2.5-flash only cache long system prompts
     if cache_system_prompt:
         response = completion(
         model=model,
@@ -59,7 +80,7 @@ def query_gemini(user_prompt, system_prompt, model, generation_schema, cache_sys
                 ]},
             {"role": "user", "content": user_prompt}
         ],
-        response_format={"type": "json_object"},
+        response_format={"type": "json_object"}, # liteLLM + vertex doesn't support Pydantic models
         **generation_schemas[generation_schema]
     )
     else: 
@@ -69,24 +90,53 @@ def query_gemini(user_prompt, system_prompt, model, generation_schema, cache_sys
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt}
             ],
-            response_format={"type": "json_object"},
-            **generation_schemas[generation_schema]
-        )
-    return response.choices[0].message.content
+        response_format={"type": "json_object"}, # liteLLM + vertex doesn't support Pydantic models
+        **generation_schemas[generation_schema]
+    )
+    
+    # thinking is not extracted from gemini response
+    return LLM_Response(content=response.choices[0].message.content, thinking=None)
 
 
+def query_ollama_gpt_oss(user_prompt, system_prompt, model, generation_schema, response_schema):
+    options = {
+        "temperature": generation_schemas[generation_schema]["temperature"],
+        "top_p": generation_schemas[generation_schema]["top_p"],
+        "max_tokens": generation_schemas[generation_schema]["max_tokens"],
+        "n": generation_schemas[generation_schema]["n"],
+    }
+    if generation_schemas[generation_schema].get("reasoning_effort", None) is not None:
+        think_flag = generation_schemas[generation_schema]["reasoning_effort"]
+    else:
+        think_flag = "medium"
+    # override the thinking flag for ollama as medium
+    response = ollama.chat(
+        model=model,
+        messages=[
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt}
+        ],
+        think=think_flag,
+        format=response_schema.model_json_schema(),
+        stream=False, # only return the final response
+        options=options
+    )
+    return LLM_Response(content=response.message.content, thinking=response.message.thinking)
     
 
 class LLM_Interface:
-    def __init__(self, model, generation_schema):
+    def __init__(self, model, generation_schema, api_base: str = None):
         litellm.suppress_debug_info = True
         litellm.set_verbose = False
         self.model = model
         self.generation_schema = generation_schema
+        self.api_base = api_base
 
     def get_metadata(self):
         # model name
         if "gemini" in self.model.lower():
+            model_full_name = self.model
+        elif "ollama" in self.model.lower() and "oss" in self.model.lower():
             model_full_name = self.model
         elif "openai" in self.model.lower():
             raise NotImplementedError
@@ -121,12 +171,58 @@ class LLM_Interface:
         else:
             raise NotImplementedError("LLM model not supported")
 
-    def llm_scam_classification(self, user_prompt, system_prompt, cache_system_prompt: bool):
+    def llm_scam_classification(self, user_prompt, system_prompt, response_schema, cache_system_prompt: bool):
+        litellm.enable_json_schema_validation=True
         if "gemini" in self.model.lower():
             return query_gemini(user_prompt, 
                                 system_prompt, 
                                 self.model, 
                                 generation_schema=self.generation_schema, 
-                                cache_system_prompt=cache_system_prompt)
+                                cache_system_prompt=cache_system_prompt,
+                                response_schema=response_schema)
+        elif "ollama" in self.model.lower() and "oss" in self.model.lower():
+            # remove the ollama prefix from the model name
+            model = self.model.replace("ollama/", "")
+            return query_ollama_gpt_oss(user_prompt, 
+                                system_prompt, 
+                                model, 
+                                generation_schema=self.generation_schema, 
+                                response_schema=response_schema)
         else:
             raise NotImplementedError("LLM model not supported")
+
+    def llm_scam_cleaning(self, user_prompt, system_prompt, response_schema, cache_system_prompt: bool):
+        litellm.enable_json_schema_validation=True
+        if "gemini" in self.model.lower():
+            return query_gemini(user_prompt, 
+                                system_prompt, 
+                                self.model, 
+                                generation_schema=self.generation_schema, 
+                                cache_system_prompt=cache_system_prompt,
+                                response_schema=response_schema)
+
+        elif "ollama" in self.model.lower() and "oss" in self.model.lower():
+            model = self.model.replace("ollama/", "")
+            return query_ollama_gpt_oss(user_prompt, 
+                                system_prompt, 
+                                model, 
+                                generation_schema=self.generation_schema, 
+                                response_schema=response_schema)
+        else:
+            raise NotImplementedError("LLM model not supported")
+
+if __name__ == "__main__":
+    # test ollama
+    from pydantic import BaseModel, Field
+
+    class ExampleResponse(BaseModel):
+        scam: int = Field(..., ge=0, le=1, description="1 if message is a scam, 0 if not")
+    
+    user_prompt = "Message: Sign up for a free trial of our service and get 10% off your first month!"
+    system_prompt = "You are a scam detector. You are given a message and you need to determine if it is a scam or not."
+    response_schema = ExampleResponse
+    cache_system_prompt = False
+    llm_interface = LLM_Interface(model="ollama/gpt-oss:120b", generation_schema="deterministic")
+    response = llm_interface.llm_scam_classification(user_prompt, system_prompt, response_schema, cache_system_prompt)
+    print("response:", response)
+    print("response schema validation:", response_schema.model_validate_json(response))
