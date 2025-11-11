@@ -95,6 +95,27 @@ feature_description_example = {
     "Social Proof": "Social Proof | Tendency to refer majority’s behavior to guide own actions | Your resume has been recommended by many online recruitment companies"
 }
 
+feature_description_example_improved = {
+    "Authority and Impersonation": 
+        "Authority and Impersonation | Claims to be from government, bank, tech company, or other authority | 'This is Officer Johnson from the IRS', 'Microsoft Tech Support calling', 'Your bank requires verification'",
+    "Urgency and Scarcity": 
+        "Urgency and Scarcity | Explicit time pressure or limited availability | 'Act within 24 hours', 'Only 3 spots left', 'Expires tonight', 'Immediate action required'",
+    "Pretext and Trust": 
+        "Pretext and Trust | Builds false credibility with specific but unverifiable claims | 'Your case number is X', 'According to our records', 'As discussed with your colleague', 'Following up on your request'",
+    "Fear and Intimidation": 
+        "Fear and Intimidation | Explicit threats of negative consequences | 'Account will be suspended', 'Legal action will be taken', 'You will be arrested', 'Lose access forever'",
+    "Reciprocity": 
+        "Reciprocity | Offers something first to create obligation | 'We've credited your account $50', 'Here's a free report', 'We've already shipped you', 'We've reserved this for you'",
+    "Social Proof": 
+        "Social Proof | Claims about what others are doing/saying | 'Thousands have already signed up', '9 out of 10 customers', 'Everyone in your area', 'Most people choose'",
+    "Phantom Riches": 
+        "Phantom Riches | Promises of large, unearned rewards | 'You've won $10,000', 'Earn $5000/week from home', 'Inheritance of 2 million', 'Free iPhone waiting'",
+    "Liking": 
+        "Liking | Excessive friendliness or personal connection attempts | 'I really want to help you personally', 'As a friend', 'I like your profile', 'We have so much in common'",
+    "Consistency": 
+        "Consistency | References previous commitment or starts small | 'Since you already agreed', 'Just need to confirm', 'One more step', 'To complete what you started'"
+}
+
 class ScamClassificationResponse(BaseModel):
     features: Dict[str, str] = Field(
         ..., 
@@ -108,7 +129,7 @@ class ScamClassificationSimple(BaseModel):
     scam: int = Field(..., ge=0, le=1, description="1 if message is a scam, 0 if not")
 
 
-def apply_scam_classification_template(message, pt_step: bool) -> (str, str, BaseModel):
+def apply_scam_classification_template(message, pt_step: bool, feature_description: dict = feature_description_example) -> (str, str, BaseModel):
     """
     Generate a template for classifying scam messages.
     if pt_step is True, the prompt would first guide the model to identify the pt tags
@@ -129,7 +150,7 @@ def apply_scam_classification_template(message, pt_step: bool) -> (str, str, Bas
     if pt_step:
         system_prompt += "First, identify the psychological techniques (PTs) used in the message. \
         Then, output the scam classification for the message. Below are the PTs, their descriptions, and an example of the PT in action: "
-        for _, v in feature_description_example.items():
+        for _, v in feature_description.items():
             system_prompt += f"{v}\n"
         system_prompt += "Then, output the scam classification for the message. Your final output must be a single JSON object. Do not include any other text, explanations, or markdown formatting before or after the JSON. \
         The JSON object should have two fields: \
@@ -146,7 +167,7 @@ def apply_scam_classification_template(message, pt_step: bool) -> (str, str, Bas
     else:
         return system_prompt, user_prompt, ScamClassificationSimple
 
-def apply_scam_classification_template_reduced_fp(message, pt_step: bool) -> (str, str, BaseModel):
+def apply_scam_classification_template_reduced_fp(message, pt_step: bool, feature_description: dict = feature_description_example) -> (str, str, BaseModel):
     """
     Unified template optimized to reduce false positives in both PT and non-PT modes
     """
@@ -166,7 +187,7 @@ Important: Most messages are legitimate. Be conservative in classification.\n\n"
 First, identify psychological techniques (PTs) present in the message as evidence.\n\
 Remember: These PTs appear in both scams AND legitimate messages (marketing, notifications, customer service):\n\n"
         
-        for _, v in feature_description_example.items():
+        for _, v in feature_description.items():
             system_prompt += f"{v}\n"
         
         # Step 2: Evidence-informed classification  
@@ -186,7 +207,8 @@ Only classify as scam (1) if PTs are used with CLEAR DECEPTIVE INTENT:\n\
         
         system_prompt += "Output JSON with:\n\
 - 'features': Dictionary with PT names as keys, snippets as values (empty string if not present)\n\
-- 'scam': 1 ONLY for clear scams with deceptive intent, 0 for legitimate or uncertain"
+- 'scam': 1 ONLY for clear scams with deceptive intent, 0 for legitimate or uncertain\n\
+Make sure to inlcude all the PTs in the features dictionary, even if the snippet is empty."
         
     else:
         # Constrained classification to reduce reasoning-induced FPR

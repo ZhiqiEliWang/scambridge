@@ -98,7 +98,10 @@ def query_gemini(user_prompt, system_prompt, model, generation_schema, response_
     return LLM_Response(content=response.choices[0].message.content, thinking=None)
 
 
-def query_ollama_gpt_oss(user_prompt, system_prompt, model, generation_schema, response_schema):
+def query_ollama(user_prompt, system_prompt, model, generation_schema, response_schema):
+    model_keyword_supported = ["oss", "r1", "qwen3"]
+    if not any(keyword in model.lower() for keyword in model_keyword_supported):
+        raise NotImplementedError(f"Model {model} not supported")
     options = {
         "temperature": generation_schemas[generation_schema]["temperature"],
         "top_p": generation_schemas[generation_schema]["top_p"],
@@ -108,8 +111,10 @@ def query_ollama_gpt_oss(user_prompt, system_prompt, model, generation_schema, r
     if generation_schemas[generation_schema].get("reasoning_effort", None) is not None:
         think_flag = generation_schemas[generation_schema]["reasoning_effort"]
     else:
-        think_flag = "medium"
-    # override the thinking flag for ollama as medium
+        if "gpt-oss" in model.lower():
+            think_flag = "medium"
+        else:
+            think_flag = "true"
     response = ollama.chat(
         model=model,
         messages=[
@@ -136,7 +141,7 @@ class LLM_Interface:
         # model name
         if "gemini" in self.model.lower():
             model_full_name = self.model
-        elif "ollama" in self.model.lower() and "oss" in self.model.lower():
+        elif "ollama" in self.model.lower():
             model_full_name = self.model
         elif "openai" in self.model.lower():
             raise NotImplementedError
@@ -180,10 +185,10 @@ class LLM_Interface:
                                 generation_schema=self.generation_schema, 
                                 cache_system_prompt=cache_system_prompt,
                                 response_schema=response_schema)
-        elif "ollama" in self.model.lower() and "oss" in self.model.lower():
+        elif "ollama" in self.model.lower():
             # remove the ollama prefix from the model name
             model = self.model.replace("ollama/", "")
-            return query_ollama_gpt_oss(user_prompt, 
+            return query_ollama(user_prompt, 
                                 system_prompt, 
                                 model, 
                                 generation_schema=self.generation_schema, 
@@ -201,9 +206,9 @@ class LLM_Interface:
                                 cache_system_prompt=cache_system_prompt,
                                 response_schema=response_schema)
 
-        elif "ollama" in self.model.lower() and "oss" in self.model.lower():
+        elif "ollama" in self.model.lower():
             model = self.model.replace("ollama/", "")
-            return query_ollama_gpt_oss(user_prompt, 
+            return query_ollama(user_prompt, 
                                 system_prompt, 
                                 model, 
                                 generation_schema=self.generation_schema, 
