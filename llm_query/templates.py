@@ -131,7 +131,7 @@ class ScamClassificationSimple(BaseModel):
 
 def apply_scam_classification_template(message, pt_step: bool, feature_description: dict = feature_description_example) -> (str, str, BaseModel):
     """
-    Generate a template for classifying scam messages.
+    Generate a template for classifying scam messages. (v1)
     if pt_step is True, the prompt would first guide the model to identify the pt tags
     of the messages, then output the scam classification for each message.
     
@@ -169,7 +169,7 @@ def apply_scam_classification_template(message, pt_step: bool, feature_descripti
 
 def apply_scam_classification_template_reduced_fp(message, pt_step: bool, feature_description: dict = feature_description_example) -> (str, str, BaseModel):
     """
-    Unified template optimized to reduce false positives in both PT and non-PT modes
+    Unified template optimized to reduce false positives in both PT and non-PT modes (v2)
     """
     
     # Base instructions for both modes
@@ -233,6 +233,91 @@ Make sure to inlcude all the PTs in the features dictionary, even if the snippet
         system_prompt += "Output ONLY a JSON object with:\n\
 - 'scam': 1 for definite scam, 0 for legitimate/uncertain\n\
 Do not overthink or find patterns that aren't clearly there."
+    
+    user_prompt = f"Message: {message}"
+    
+    if pt_step:
+        return system_prompt, user_prompt, ScamClassificationResponse
+    else:
+        return system_prompt, user_prompt, ScamClassificationSimple
+
+
+def apply_scam_classification_template_v3(message, pt_step: bool, feature_description: dict = feature_description_example) -> (str, str, BaseModel):
+    """
+    Balanced template (V3) that avoids both false positives and false negatives
+    """
+    
+    system_prompt = "You are an expert in identifying scams. Your task is to analyze the user message provided \
+and output the scam classification for the message.\n\n"
+    
+    if pt_step:
+        # Add PT identification step FIRST
+        system_prompt += "APPROACH: First identify psychological techniques (PTs), then use them to inform classification.\n\n"
+        
+        system_prompt += "STEP 1 - IDENTIFY PSYCHOLOGICAL TECHNIQUES:\n"
+        system_prompt += "These PTs can appear in both scams and legitimate messages:\n\n"
+        
+        for _, v in feature_description.items():
+            system_prompt += f"{v}\n"
+        
+        system_prompt += "\n"
+    
+    # Add few-shot examples to calibrate the boundary
+    system_prompt += "CLASSIFICATION EXAMPLES:\n\n"
+    
+    # Examples that are SCAMS
+    system_prompt += "SCAM EXAMPLES (classify as 1):\n"
+    system_prompt += '1. "Your package could not be delivered. Pay $3.95 redelivery fee at usps-redelivery.net" → SCAM (fake delivery site)\n'
+    system_prompt += '2. "Hi beautiful, I am US Army captain stationed overseas, need iTunes cards for communication" → SCAM (romance scam)\n'
+    system_prompt += '3. "Your account will be suspended! Verify immediately: bit.ly/verify-now" → SCAM (phishing)\n\n'
+    
+    # Examples that are LEGITIMATE 
+    system_prompt += "LEGITIMATE EXAMPLES (classify as 0):\n"
+    system_prompt += '1. "Flash sale ends tonight! 30% off all items with code FLASH30" → LEGITIMATE (normal marketing)\n'
+    system_prompt += '2. "Your Uber code is 4829. Never share this code." → LEGITIMATE (real verification)\n'
+    system_prompt += '3. "Hi, I saw your LinkedIn profile. Would love to connect about the PM role at our company" → LEGITIMATE (recruiting)\n'
+    system_prompt += '4. "Your order #12345 has shipped. Track at ups.com" → LEGITIMATE (order update)\n\n'
+    
+    # Edge cases to show the boundary
+    system_prompt += "EDGE CASES FOR CALIBRATION:\n"
+    system_prompt += '- Urgency alone is NOT enough: "Sale ends in 2 hours!" → LEGITIMATE\n'
+    system_prompt += '- Authority alone is NOT enough: "This is Amazon customer service" → Need more context\n'
+    system_prompt += '- But authority + suspicious request IS enough: "Amazon security: verify your SSN" → SCAM\n\n'
+    
+    if pt_step:
+        # Add classification guidance based on PTs
+        system_prompt += "STEP 2 - CLASSIFICATION BASED ON PATTERN ANALYSIS:\n"
+        system_prompt += "Use the PTs as signals, not deterministic rules. Evaluate the overall pattern.\n\n"
+        
+        system_prompt += "SCAM INDICATORS (classify as 1):\n"
+        system_prompt += "- Impersonation + request for information or action\n"
+        system_prompt += "- Unrealistic promises (free money, prizes for no reason)\n"
+        system_prompt += "- Threats/intimidation + payment/action demands\n"
+        system_prompt += "- Requests via unofficial channels claiming to be official\n"
+        system_prompt += "- Multiple manipulative PTs working together\n"
+        system_prompt += "- Phishing patterns (fake links, credential harvesting)\n\n"
+        
+        system_prompt += "LEGITIMATE INDICATORS (classify as 0):\n"
+        system_prompt += "- Standard marketing/promotional content\n"
+        system_prompt += "- Genuine customer service through official channels\n"
+        system_prompt += "- Informational messages without suspicious requests\n"
+        system_prompt += "- Verifiable sender with legitimate business purpose\n\n"
+        
+        system_prompt += "DECISION RULE: If you identify a scam pattern in your analysis, classify as scam. \
+Don't second-guess clear scam indicators. Ambiguous cases should be decided based on the preponderance of evidence.\n\n"
+        
+        system_prompt += "OUTPUT REQUIREMENTS:\n"
+        system_prompt += "You MUST output a JSON object with these fields:\n"
+        system_prompt += "- 'features': Dictionary with ALL PT names as keys. For each PT:\n"
+        system_prompt += "  * If present: provide the exact evidence snippet from the message\n"
+        system_prompt += "  * If absent: use empty string \"\"\n"
+        system_prompt += "  IMPORTANT: Include ALL PT names listed above, even if not present (use empty string).\n"
+        system_prompt += "- 'scam': 1 for scam, 0 for legitimate\n"
+        
+    else:
+        # Minimal non-PT version - just ask for classification
+        system_prompt += "Output a JSON object with:\n"
+        system_prompt += "- 'scam': 1 if the message is a scam, 0 if it is not\n"
     
     user_prompt = f"Message: {message}"
     
@@ -426,6 +511,7 @@ Them: No scam! Check my website: totally-legit-crypto.com. Many satisfied custom
 3. **Keep formatting**: Capitalization, exclamation marks, emojis if they're part of the scam message
 4. **Handle quotes**: Strip quotation marks that frame the message, but keep quotes that are part of the message
 5. **Timestamps**: Remove unless they're part of the scam's urgency tactic ("Expire in 24 hours!")
+6. **Creative writing**: Don't overfit to the example output I provided, keep the original wording.
 
 ### **Edge Cases**:
 - **Partial messages**: Include what's available, note if truncated: "[Message appears truncated]"
