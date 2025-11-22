@@ -1,2 +1,3 @@
-gemini_key = "AIzaSyDlt_o0wJ1Hzohq0kOej5vLyJZfuPmdQw4"
+gemini_key = "your_gemini_api_key_here"
 openai_key = "your_openai_key_here"
+
