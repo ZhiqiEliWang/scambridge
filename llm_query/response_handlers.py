@@ -103,3 +103,9 @@ def handle_scam_cleaning_response(response_schema, response):
     Handle and validate scam cleaning response from LLM.
     """
     return handle_response_with_pydantic(response_schema, response)
+
+def handle_reasoning_correction_response(response_schema, response):
+    """
+    Handle and validate reasoning correction response from LLM.
+    """
+    return handle_response_with_pydantic(response_schema, response)

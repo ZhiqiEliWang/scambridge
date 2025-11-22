@@ -17,9 +17,11 @@ import pydantic
 from llm_query.interfaces import LLM_Interface
 from llm_query.utils import RateLimiter, msg_id, write_jsonl, load_done_ids, load_markers, mkdir_p, load_csv
 from llm_query.templates import (apply_marking_template, apply_scam_to_ham_template, apply_scam_classification_template, 
-                        apply_scam_classification_template_reduced_fp, apply_scam_cleaning_template)
+                        apply_scam_classification_template_reduced_fp, apply_scam_cleaning_template,
+                        apply_scam_classification_template_analytical,
+                        apply_reasoning_correction_template, ScamClassificationResponse)
 from llm_query.response_handlers import (handle_marking_response, handle_scam_to_ham_response, 
-                    handle_scam_classification_response, handle_scam_cleaning_response)
+                    handle_scam_classification_response, handle_scam_cleaning_response, handle_reasoning_correction_response)
 
 from data.dataset import load_hf_dataset
 
@@ -185,6 +187,8 @@ def run_scam_classification_task(cfg, llm_interface, rate_limiter, template):
         template_func = apply_scam_classification_template_reduced_fp
     elif template == "apply_scam_classification_template":
         template_func = apply_scam_classification_template
+    elif template == "apply_scam_classification_template_analytical":
+        template_func = apply_scam_classification_template_analytical
     else:
         raise ValueError(f"Unknown template: {template}.")
 
@@ -203,23 +207,27 @@ def run_scam_classification_task(cfg, llm_interface, rate_limiter, template):
         rate_limiter.wait_if_needed()
         for _ in range(5):
             system_prompt, user_prompt, response_schema = template_func(message, pt_step=False)
-            response = llm_interface.llm_scam_classification(user_prompt, system_prompt, response_schema, cfg.cache_system_prompt)
+            response = llm_interface.llm_scam_classification(user_prompt, system_prompt, response_schema, cfg.cache_system_prompt, 
+                                                             reasoning_effort=cfg.get("gpt_reasoning_effort"))
             json_response = handle_scam_classification_response(response_schema, response.content)
             if "error" not in json_response:
                 break
         results["prediction_wo_pt"] = json_response["scam"]
         results["thinking_wo_pt"] = response.thinking
+        results["raw_output_wo_pt"] = response.content
         
         rate_limiter.wait_if_needed()
         for _ in range(5):
             system_prompt, user_prompt, response_schema = template_func(message, pt_step=True)
-            response = llm_interface.llm_scam_classification(user_prompt, system_prompt, response_schema, cfg.cache_system_prompt)
+            response = llm_interface.llm_scam_classification(user_prompt, system_prompt, response_schema, cfg.cache_system_prompt,
+                                                             reasoning_effort=cfg.get("gpt_reasoning_effort"))
             json_response = handle_scam_classification_response(response_schema, response.content)
             if "error" not in json_response:
                 break
         results["prediction_with_pt"] = json_response["scam"]
         results["pt_identified"] = json_response["features"]
         results["thinking_with_pt"] = response.thinking
+        results["raw_output_with_pt"] = response.content
         write_jsonl(out_path, results)
         i += 1
 
@@ -241,7 +249,82 @@ def run_scam_classification_task(cfg, llm_interface, rate_limiter, template):
     print(f"Output file: {out_path}")
 
 
-def run_scam_cleaning_task_bbb(cfg, llm_interface, rate_limiter):
+def run_reasoning_correction_task(cfg, llm_interface: LLM_Interface, rate_limiter: RateLimiter):
+    """
+    Run the reasoning correction task.
+    """
+    def dict_list_to_dict(dict_list):
+        return {entry["id"]: entry for entry in dict_list if "id" in entry}
+    # load entries that needs correction
+    input_dict_list = dict_list_to_dict(load_jsonl_as_dicts(cfg.reasoning_to_be_corrected))
+    ground_truth_dict_list = dict_list_to_dict(load_jsonl_as_dicts(cfg.ground_truth_data))
+    
+    # Load already processed IDs
+    out_path = Path(cfg.output_directory) / cfg.output_file
+    done = load_done_ids(out_path)
+    mkdir_p(cfg.output_directory)
+    
+    for id in tqdm(input_dict_list.keys(), total=len(input_dict_list), desc="Reasoning Correction"):
+        id = int(id)
+        if id in done:
+            continue
+        
+        input_entry = input_dict_list[id]
+        ground_truth_entry = ground_truth_dict_list[id+1] # the id is 1-indexed in the psy_scam_hybrid.jsonl file
+        pts_input = sorted(input_entry["pt_identified"].keys())
+        pts_gt = sorted([pt for pt in ground_truth_entry["features"].keys() if ground_truth_entry["features"][pt] == "1"])
+        if input_entry["prediction_with_pt"] != input_entry["gt"] or pts_input != pts_gt:
+            for _ in range(5):
+                system_prompt, user_prompt, response_schema = apply_reasoning_correction_template(input_entry["message"], input_entry["thinking_with_pt"], ground_truth_entry["scam"], str(ground_truth_entry["features"]))
+                response = llm_interface.llm_reasoning_correction(user_prompt, system_prompt, response_schema, cfg.cache_system_prompt,
+                                                           reasoning_effort=cfg.get("gpt_reasoning_effort"))
+                json_response = handle_reasoning_correction_response(response_schema, response.content)
+                if "error" not in json_response:
+                    break
+            reconstrcted_raw_output_with_pt = ScamClassificationResponse(scam=input_entry["gt"], features=json_response["corrected_pt_output"]).model_dump_json()
+            entry_to_write = {"id": input_entry["id"], 
+            "message": input_entry["message"], 
+            "gt": input_entry["gt"], 
+            "prediction_with_pt": input_entry["prediction_with_pt"], 
+            "correct_reasoning": json_response["corrected_reasoning"], 
+            "corrected_pt_output": json_response["corrected_pt_output"],
+            "corrected_raw_output_with_pt": reconstrcted_raw_output_with_pt,
+            "editor_model_thinking": response.thinking,
+            "llm_corrected": True
+            }
+        else:
+            entry_to_write = {
+                "id": input_entry["id"], 
+                "message": input_entry["message"], 
+                "gt": input_entry["gt"], 
+                "prediction_with_pt": input_entry["prediction_with_pt"], 
+                "correct_reasoning": input_entry["thinking_with_pt"],
+                "corrected_pt_output": input_entry["pt_identified"],
+                "corrected_raw_output_with_pt": input_entry["raw_output_with_pt"],
+                "editor_model_thinking": input_entry["thinking_with_pt"],
+                "llm_corrected": False
+            }
+        write_jsonl(out_path, entry_to_write)
+
+    # Write metadata
+    query_meta = llm_interface.get_metadata()
+    meta_data = {
+        "task": "reasoning_correction",
+        "input_file": str(cfg.reasoning_to_be_corrected),
+        "ground_truth_file": str(cfg.ground_truth_data),
+        "llm": cfg.llm,
+        "output_directory": str(cfg.output_directory),
+        "output_file": cfg.output_file,
+        "test_mode": cfg.test,
+        "rpm": cfg.rpm,
+        "cache_system_prompt": cfg.cache_system_prompt,
+        "template": cfg.template,
+        "query_meta": query_meta
+    }
+    write_jsonl(out_path, {"meta": meta_data})
+    print(f"Output file: {out_path}")
+
+def run_scam_cleaning_task_bbb(cfg, llm_interface: LLM_Interface, rate_limiter: RateLimiter):
     """
     Run the scam cleaning task. Only for BBB dataset.
     """
@@ -261,10 +344,15 @@ def run_scam_cleaning_task_bbb(cfg, llm_interface, rate_limiter):
         rate_limiter.wait_if_needed()
         for _ in range(5):
             system_prompt, user_prompt, response_schema = apply_scam_cleaning_template(row["description"])
-            response = llm_interface.llm_scam_cleaning(user_prompt, system_prompt, response_schema, cfg.cache_system_prompt)
+            response = llm_interface.llm_scam_cleaning(user_prompt, system_prompt, response_schema, cfg.cache_system_prompt,
+                                                       reasoning_effort=cfg.get("gpt_reasoning_effort"))
             json_response = handle_scam_cleaning_response(response_schema, response.content)
             if "error" not in json_response:
                 break
+            else:
+                print(f"Error: {json_response}")
+        if "error" in json_response:
+            continue
         results["message"] = json_response["message"]
         results["type"] = json_response["type"]
         results["confidence"] = json_response["confidence"]
@@ -303,7 +391,7 @@ def main(cfg: DictConfig):
     llm_interface = LLM_Interface(cfg.llm, generation_schema=cfg.generation_schema)
 
     # Route to appropriate task handler
-    task = cfg.get("task")
+    task = cfg.get("task", None)
     if task == "marking":
         run_marking_task(cfg, llm_interface, rate_limiter)
     elif task == "scam_to_ham":
@@ -312,8 +400,10 @@ def main(cfg: DictConfig):
         run_scam_classification_task(cfg, llm_interface, rate_limiter, template=cfg.template)
     elif task == "scam_cleaning":
         run_scam_cleaning_task_bbb(cfg, llm_interface, rate_limiter)
+    elif task == "reasoning_correction":
+        run_reasoning_correction_task(cfg, llm_interface, rate_limiter)
     else:
-        raise ValueError(f"Unknown task: {task}. Must be one of: marking, scam_to_ham")
+        raise ValueError(f"Unknown task: {task}. Must be one of: marking, scam_to_ham, scam_classification, scam_cleaning, reasoning_correction")
 
 
 if __name__ == "__main__":

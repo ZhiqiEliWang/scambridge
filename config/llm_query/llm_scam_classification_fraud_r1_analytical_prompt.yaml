@@ -1,0 +1,21 @@
+# Configuration for the scam classification task
+defaults:
+  - base
+  - _self_
+
+task: scam_classification
+# llm: ollama/qwen3:8b
+llm: ollama/gpt-oss:120b
+# generation_schema: scam_classification # scam_classification_reasoning if we want reasoning
+generation_schema: scam_classification_reasoning
+dataset: "fraud-r1"
+cache_system_prompt: true
+output_directory: results/llm_query
+output_file: scam_classification_results_fraud_r1_gpt_oss_120b_medium_analytical_prompt.jsonl
+
+gpt_reasoning_effort: medium
+
+template: apply_scam_classification_template_analytical
+
+
+test: false

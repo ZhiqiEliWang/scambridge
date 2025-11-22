@@ -49,7 +49,11 @@ generation_schemas = {
         "top_p": 0.9,
         "max_tokens": 4096,
         "n": 1,
-        "reasoning_effort" : "low",
+        "thinking": {"type": "enabled", "budget_tokens": -1}
+    },
+    "reasoning_correction_reasoning_gemini_3": {
+        "temperature": 1,
+        "reasoning_effort": "low"
     }
 }
 
@@ -63,10 +67,10 @@ def query_gemini(user_prompt, system_prompt, model, generation_schema, response_
     os.environ["GEMINI_API_KEY"] = gemini_key
     params = get_supported_openai_params(model)
     assert "response_format" in params
-    if model == "gemini/gemini-2.5-pro" and len(system_prompt) < 8000:
-        cache_system_prompt = False # gemini-2.5-pro only cache long system prompts
-    elif model == "gemini/gemini-2.5-flash" and len(system_prompt) < 4000:
-        cache_system_prompt = False # gemini-2.5-flash only cache long system prompts
+    if "pro" in model and len(system_prompt) < 8000:
+        cache_system_prompt = False # gemini-x-pro only cache long system prompts
+    elif "flash" in model and len(system_prompt) < 4000:
+        cache_system_prompt = False # gemini-x-flash only cache long system prompts
     if cache_system_prompt:
         response = completion(
         model=model,
@@ -80,7 +84,8 @@ def query_gemini(user_prompt, system_prompt, model, generation_schema, response_
                 ]},
             {"role": "user", "content": user_prompt}
         ],
-        response_format={"type": "json_object"}, # liteLLM + vertex doesn't support Pydantic models
+        # response_format={"type": "json_object"}, # liteLLM + vertex doesn't support Pydantic models
+        response_format={"type": "json_object", "response_schema": response_schema.model_json_schema()},
         **generation_schemas[generation_schema]
     )
     else: 
@@ -90,15 +95,16 @@ def query_gemini(user_prompt, system_prompt, model, generation_schema, response_
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt}
             ],
-        response_format={"type": "json_object"}, # liteLLM + vertex doesn't support Pydantic models
+        # response_format={"type": "json_object"}, # liteLLM + vertex doesn't support Pydantic models
+        response_format={"type": "json_object", "response_schema": response_schema.model_json_schema()},
         **generation_schemas[generation_schema]
     )
     
     # thinking is not extracted from gemini response
-    return LLM_Response(content=response.choices[0].message.content, thinking=None)
+    return LLM_Response(content=response.choices[0].message.content, thinking=response.choices[0].message.reasoning_content)
 
 
-def query_ollama(user_prompt, system_prompt, model, generation_schema, response_schema):
+def query_ollama(user_prompt, system_prompt, model, generation_schema, response_schema, reasoning_effort=None):
     model_keyword_supported = ["oss", "r1", "qwen3"]
     if not any(keyword in model.lower() for keyword in model_keyword_supported):
         raise NotImplementedError(f"Model {model} not supported")
@@ -108,9 +114,14 @@ def query_ollama(user_prompt, system_prompt, model, generation_schema, response_
         "max_tokens": generation_schemas[generation_schema]["max_tokens"],
         "n": generation_schemas[generation_schema]["n"],
     }
-    if generation_schemas[generation_schema].get("reasoning_effort", None) is not None:
+    # Use provided reasoning_effort if available
+    if reasoning_effort is not None and reasoning_effort != "None":
+        if "gpt" in model.lower() and reasoning_effort not in ["low", "medium", "high"]:
+            raise ValueError(f"Invalid reasoning effort: {reasoning_effort}. Only 'low', 'medium', and 'high' are supported for gpt-oss.")
+        think_flag = reasoning_effort
+    elif generation_schemas[generation_schema].get("reasoning_effort", None) is not None:
         think_flag = generation_schemas[generation_schema]["reasoning_effort"]
-    else:
+    else: # default
         if "gpt-oss" in model.lower():
             think_flag = "medium"
         else:
@@ -176,7 +187,7 @@ class LLM_Interface:
         else:
             raise NotImplementedError("LLM model not supported")
 
-    def llm_scam_classification(self, user_prompt, system_prompt, response_schema, cache_system_prompt: bool):
+    def llm_scam_classification(self, user_prompt, system_prompt, response_schema, cache_system_prompt: bool, reasoning_effort=None):
         litellm.enable_json_schema_validation=True
         if "gemini" in self.model.lower():
             return query_gemini(user_prompt, 
@@ -192,11 +203,12 @@ class LLM_Interface:
                                 system_prompt, 
                                 model, 
                                 generation_schema=self.generation_schema, 
-                                response_schema=response_schema)
+                                response_schema=response_schema,
+                                reasoning_effort=reasoning_effort)
         else:
             raise NotImplementedError("LLM model not supported")
 
-    def llm_scam_cleaning(self, user_prompt, system_prompt, response_schema, cache_system_prompt: bool):
+    def llm_scam_cleaning(self, user_prompt, system_prompt, response_schema, cache_system_prompt: bool, reasoning_effort=None):
         litellm.enable_json_schema_validation=True
         if "gemini" in self.model.lower():
             return query_gemini(user_prompt, 
@@ -212,7 +224,28 @@ class LLM_Interface:
                                 system_prompt, 
                                 model, 
                                 generation_schema=self.generation_schema, 
+                                response_schema=response_schema,
+                                reasoning_effort=reasoning_effort)
+        else:
+            raise NotImplementedError("LLM model not supported")
+
+    def llm_reasoning_correction(self, user_prompt, system_prompt, response_schema, cache_system_prompt: bool, reasoning_effort=None):
+        litellm.enable_json_schema_validation=True
+        if "gemini" in self.model.lower():
+            return query_gemini(user_prompt, 
+                                system_prompt, 
+                                self.model, 
+                                generation_schema=self.generation_schema, 
+                                cache_system_prompt=cache_system_prompt,
                                 response_schema=response_schema)
+        elif "ollama" in self.model.lower():
+            model = self.model.replace("ollama/", "")
+            return query_ollama(user_prompt, 
+                                system_prompt, 
+                                model, 
+                                generation_schema=self.generation_schema, 
+                                response_schema=response_schema,
+                                reasoning_effort=reasoning_effort)
         else:
             raise NotImplementedError("LLM model not supported")
 

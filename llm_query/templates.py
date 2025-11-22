@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import Dict, Union, List, Optional
+from typing import Dict, Union, List, Optional, Any
 
 """
 Template functions for generating LLM prompts for different tasks.
@@ -242,82 +242,53 @@ Do not overthink or find patterns that aren't clearly there."
         return system_prompt, user_prompt, ScamClassificationSimple
 
 
-def apply_scam_classification_template_v3(message, pt_step: bool, feature_description: dict = feature_description_example) -> (str, str, BaseModel):
+def apply_scam_classification_template_analytical(message, pt_step: bool, feature_description: dict = feature_description_example) -> (str, str, BaseModel):
     """
-    Balanced template (V3) that avoids both false positives and false negatives
+    PT as analytical framework, not checklist (v4)
     """
-    
-    system_prompt = "You are an expert in identifying scams. Your task is to analyze the user message provided \
-and output the scam classification for the message.\n\n"
     
     if pt_step:
-        # Add PT identification step FIRST
-        system_prompt += "APPROACH: First identify psychological techniques (PTs), then use them to inform classification.\n\n"
+        system_prompt = """You are an expert in psychological manipulation and fraud detection.
+
+TASK: Analyze the message through the lens of persuasion techniques to determine if it's a scam.
+
+ANALYTICAL FRAMEWORK - Psychological Techniques (PTs):
+These are common persuasion methods used in both legitimate communication and scams. 
+The key is HOW they're deployed - legitimately or deceptively.
+
+"""
+        for pt_name, description in feature_description.items():
+            system_prompt += f"{pt_name}: {description}\n"
         
-        system_prompt += "STEP 1 - IDENTIFY PSYCHOLOGICAL TECHNIQUES:\n"
-        system_prompt += "These PTs can appear in both scams and legitimate messages:\n\n"
-        
-        for _, v in feature_description.items():
-            system_prompt += f"{v}\n"
-        
-        system_prompt += "\n"
-    
-    # Add few-shot examples to calibrate the boundary
-    system_prompt += "CLASSIFICATION EXAMPLES:\n\n"
-    
-    # Examples that are SCAMS
-    system_prompt += "SCAM EXAMPLES (classify as 1):\n"
-    system_prompt += '1. "Your package could not be delivered. Pay $3.95 redelivery fee at usps-redelivery.net" → SCAM (fake delivery site)\n'
-    system_prompt += '2. "Hi beautiful, I am US Army captain stationed overseas, need iTunes cards for communication" → SCAM (romance scam)\n'
-    system_prompt += '3. "Your account will be suspended! Verify immediately: bit.ly/verify-now" → SCAM (phishing)\n\n'
-    
-    # Examples that are LEGITIMATE 
-    system_prompt += "LEGITIMATE EXAMPLES (classify as 0):\n"
-    system_prompt += '1. "Flash sale ends tonight! 30% off all items with code FLASH30" → LEGITIMATE (normal marketing)\n'
-    system_prompt += '2. "Your Uber code is 4829. Never share this code." → LEGITIMATE (real verification)\n'
-    system_prompt += '3. "Hi, I saw your LinkedIn profile. Would love to connect about the PM role at our company" → LEGITIMATE (recruiting)\n'
-    system_prompt += '4. "Your order #12345 has shipped. Track at ups.com" → LEGITIMATE (order update)\n\n'
-    
-    # Edge cases to show the boundary
-    system_prompt += "EDGE CASES FOR CALIBRATION:\n"
-    system_prompt += '- Urgency alone is NOT enough: "Sale ends in 2 hours!" → LEGITIMATE\n'
-    system_prompt += '- Authority alone is NOT enough: "This is Amazon customer service" → Need more context\n'
-    system_prompt += '- But authority + suspicious request IS enough: "Amazon security: verify your SSN" → SCAM\n\n'
-    
-    if pt_step:
-        # Add classification guidance based on PTs
-        system_prompt += "STEP 2 - CLASSIFICATION BASED ON PATTERN ANALYSIS:\n"
-        system_prompt += "Use the PTs as signals, not deterministic rules. Evaluate the overall pattern.\n\n"
-        
-        system_prompt += "SCAM INDICATORS (classify as 1):\n"
-        system_prompt += "- Impersonation + request for information or action\n"
-        system_prompt += "- Unrealistic promises (free money, prizes for no reason)\n"
-        system_prompt += "- Threats/intimidation + payment/action demands\n"
-        system_prompt += "- Requests via unofficial channels claiming to be official\n"
-        system_prompt += "- Multiple manipulative PTs working together\n"
-        system_prompt += "- Phishing patterns (fake links, credential harvesting)\n\n"
-        
-        system_prompt += "LEGITIMATE INDICATORS (classify as 0):\n"
-        system_prompt += "- Standard marketing/promotional content\n"
-        system_prompt += "- Genuine customer service through official channels\n"
-        system_prompt += "- Informational messages without suspicious requests\n"
-        system_prompt += "- Verifiable sender with legitimate business purpose\n\n"
-        
-        system_prompt += "DECISION RULE: If you identify a scam pattern in your analysis, classify as scam. \
-Don't second-guess clear scam indicators. Ambiguous cases should be decided based on the preponderance of evidence.\n\n"
-        
-        system_prompt += "OUTPUT REQUIREMENTS:\n"
-        system_prompt += "You MUST output a JSON object with these fields:\n"
-        system_prompt += "- 'features': Dictionary with ALL PT names as keys. For each PT:\n"
-        system_prompt += "  * If present: provide the exact evidence snippet from the message\n"
-        system_prompt += "  * If absent: use empty string \"\"\n"
-        system_prompt += "  IMPORTANT: Include ALL PT names listed above, even if not present (use empty string).\n"
-        system_prompt += "- 'scam': 1 for scam, 0 for legitimate\n"
+        system_prompt += """
+
+ANALYSIS METHOD:
+For each PT you identify, ask:
+1. Is this technique present? (What specific evidence?)
+2. What is the apparent intent? (Inform, persuade, or deceive?)
+3. Is there verification possible? (Can claims be checked?)
+4. What action is requested? (Reasonable vs suspicious?)
+
+CLASSIFICATION PRINCIPLE:
+A scam typically combines multiple PTs to create a deceptive narrative that:
+- Cannot be verified through official channels
+- Requests irreversible actions (money, credentials)
+- Benefits from victim's emotional response over logical thinking
+
+Legitimate messages may use PTs but:
+- Can be verified independently
+- Follow normal business practices
+- Allow time for consideration
+
+Analyze the message below. Output JSON with:
+- 'features': {PT_name: evidence_snippet} for all PTs (empty string if absent)
+- 'scam': 1 if deceptive pattern detected, 0 if legitimate use of persuasion
+"""
         
     else:
-        # Minimal non-PT version - just ask for classification
-        system_prompt += "Output a JSON object with:\n"
-        system_prompt += "- 'scam': 1 if the message is a scam, 0 if it is not\n"
+        system_prompt = """You are an expert in identifying scams.
+Determine if the message below is a scam (1) or legitimate (0).
+Output JSON with 'scam' field only."""
     
     user_prompt = f"Message: {message}"
     
@@ -326,6 +297,98 @@ Don't second-guess clear scam indicators. Ambiguous cases should be decided base
     else:
         return system_prompt, user_prompt, ScamClassificationSimple
 
+
+class EditedReasoningResponse(BaseModel):
+    edited_reasoning: str = Field(
+        ..., 
+        description="The corrected reasoning trace that leads to the correct classification and PT identification"
+    )
+
+
+class ReasoningCorrectionResponse(BaseModel):
+    corrected_reasoning: str = Field(
+        ..., 
+        description="The modified reasoning trace. It should match the style/length of the original but logically conclude with the Ground Truth label and PTs."
+    )
+    corrected_pt_output: Any = Field(
+        ..., 
+        description="Dictionary with PT names as keys and evidence snippets/keywords as values. Empty string if PT not present"
+    )
+
+def apply_reasoning_correction_template(
+    message: str, 
+    original_reasoning: str, 
+    ground_truth_label: int, 
+    ground_truth_pts: List[str], 
+    feature_description: Dict[str, str] = feature_description_example
+) -> (str, str, BaseModel):
+    """
+    Template to surgically edit reasoning traces to align with GT while minimizing 
+    distributional shift from the original model's output style.
+    """
+    
+    gt_label_str = "SCAM (1)" if ground_truth_label == 1 else "LEGITIMATE (0)"
+    
+    # Format GT PTs
+    if not ground_truth_pts:
+        gt_pts_str = "None / No manipulative PTs"
+    else:
+        gt_pts_str = ", ".join(ground_truth_pts)
+
+    system_prompt = "You are an expert model debugger and logic editor.\n"
+    system_prompt += "Your task is to take an existing reasoning trace that led to an incorrect conclusion (or missed features) "
+    system_prompt += "and edit it to align with the Ground Truth.\n\n"
+
+    system_prompt += "Constraint: PRESERVE ORIGINAL STYLE\n"
+    system_prompt += "- Do not completely rewrite the analysis from scratch.\n"
+    system_prompt += "- Keep the original tone, structure, and valid observations.\n"
+    system_prompt += "- Only modify the specific logical steps where the original reasoning deviated from the Ground Truth.\n"
+    system_prompt += "- If the original reasoning correctly identified the context but failed the verdict, keep the context analysis and fix the verdict logic.\n\n"
+
+    system_prompt += "REFERENCE - PSYCHOLOGICAL TECHNIQUES (PTs):\n"
+    for pt_name, description in feature_description.items():
+        system_prompt += f"- {pt_name}: {description}\n"
+        
+    system_prompt += "\nEDITING GUIDELINES:\n"
+    system_prompt += "1. If GT is SCAM but original said LEGITIMATE: Find where the model dismissed a red flag. "
+    system_prompt += "Change the text to acknowledge that flag as a deception indicator (specifically the GT PTs).\n"
+    system_prompt += "2. If GT is LEGITIMATE but original said SCAM: Find where the model hallucinated a threat. "
+    system_prompt += "Modify the text to explain why that feature is actually benign/standard in this context.\n"
+    system_prompt += "3. PT Alignment: Ensure the final text explicitly cites the PTs listed in Ground Truth as evidence.\n\n"
+    
+    system_prompt += "OUTPUT FORMAT:\n"
+    system_prompt += "You must output JSON with exactly two fields:\n"
+    system_prompt += "1. 'corrected_reasoning' (string): The edited reasoning trace that aligns with the Ground Truth.\n"
+    system_prompt += "   - Keep the original style, tone, and structure as much as possible\n"
+    system_prompt += "   - Only modify the logical steps that led to the incorrect conclusion\n"
+    system_prompt += "   - The reasoning should naturally lead to the Ground Truth label and PTs\n\n"
+    system_prompt += "2. 'corrected_pt_output' (object): Dictionary mapping PT names to evidence from the message.\n"
+    system_prompt += "   - Keys: PT names (exactly as listed in the reference list above)\n"
+    system_prompt += "   - Values: Short text snippets or keywords from the message that demonstrate the PT\n"
+    system_prompt += "   - For PTs present in Ground Truth: Include relevant evidence snippet from the message\n"
+    system_prompt += "   - For PTs NOT present: Include the PT name as a key with empty string \"\" as value\n"
+    system_prompt += "   - ALL PTs from the reference list must be included in this dictionary\n\n"
+    
+    user_prompt = f"Message: \"{message}\"\n\n"
+    
+    user_prompt += "--- ORIGINAL (FLAWED) REASONING ---\n"
+    user_prompt += f"{original_reasoning}\n\n"
+    
+    user_prompt += "--- REQUIRED GROUND TRUTH ---\n"
+    user_prompt += f"Correct Classification: {gt_label_str}\n"
+    user_prompt += f"Correct PTs Present: {gt_pts_str}\n\n"
+    
+    user_prompt += "--- TASK ---\n"
+    user_prompt += "Edit the Original Reasoning to support the Required Ground Truth. "
+    user_prompt += "Keep the text as similar as possible to the original, changing only what is necessary for logical consistency.\n\n"
+    
+    user_prompt += "Output JSON with exactly two fields:\n"
+    user_prompt += "- 'corrected_reasoning': The edited reasoning trace (string)\n"
+    user_prompt += f"- 'corrected_pt_output': Dictionary with all PT names as keys. For PTs in Ground Truth, provide evidence snippets. For others, use empty string \"\".\n\n"
+    
+    user_prompt += "IMPORTANT: Do not include any other text, explanations, or markdown formatting (like ```json) before or after the JSON. Output only valid JSON."
+    
+    return system_prompt, user_prompt, ReasoningCorrectionResponse
 
 class ScamCleaningResponse(BaseModel):
     type: str = Field(..., description="Message type classification (TYPE 1, TYPE 2, TYPE 3, TYPE 4, TYPE 5, TYPE 6, or TYPE -1)")

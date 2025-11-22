@@ -97,6 +97,10 @@ def load_datasets(ds_name :str) -> List[Tuple[str, int]]:
         df["MainText"] = df["MainText"].apply(clean_text_data)
         ds = [(message, 1) for message in df["MainText"]]
 
+    elif ds_name == "bbb_unseen_reconstructed":
+        df = read_jsonl(path)
+        ds = [(message, 1) for message in df["message"]]
+
     if ds is None:
         raise ValueError(f"Dataset {ds_name} is not loaded correctly")
     # remove entry with empty message
