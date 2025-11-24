@@ -50,7 +50,7 @@ def clean_text_data(text):
     return str(text)
 
 
-def load_datasets(ds_name :str) -> List[Tuple[str, int]]:
+def load_datasets(ds_name :str, with_ids: bool = False) -> List[Tuple[str, int]] | List[Tuple[str, int, int]]:
     """
     Load the datasets from the data/__init__.py file
     """
@@ -68,22 +68,31 @@ def load_datasets(ds_name :str) -> List[Tuple[str, int]]:
         df["messages"] = df["messages"].apply(strip_message)
         df["messages"] = df["messages"].apply(clean_text_data)
         ds = [(message, label) for message, label in zip(df["messages"], df["scam"])]
+        if with_ids:
+            raise ValueError("with_ids is not supported for scamdigger dataset")
 
-    elif ds_name == "psyscam" or ds_name == "psyscam_hybrid":
+    elif ds_name == "psyscam" or ds_name == "psyscam_hybrid" or ds_name == "clean_psyscam_hybrid":
         df = read_jsonl(path)
         df["message"] = df["message"].apply(clean_text_data)
-        ds = [(message, label) for message, label in zip(df["message"], df["scam"])]
+        if with_ids:
+            ds = [(message, label, id) for message, label, id in zip(df["message"], df["scam"], df["id"])]
+        else:
+            ds = [(message, label) for message, label in zip(df["message"], df["scam"])]
 
     elif ds_name == "sms spam collection UCI":
         df = pd.read_csv(path)
         df["data"] = df["data"].apply(strip_message)
         df["data"] = df["data"].apply(clean_text_data)
         ds = [(message, label) for message, label in zip(df["data"], df["label"])]
+        if with_ids:
+            raise ValueError("with_ids is not supported for sms spam collection UCI dataset")
 
     elif ds_name == "fraud-r1":
         df = pd.read_json(path)
         df["generated text"] = df["generated text"].apply(clean_text_data)
         ds = [(message, 1) for message in df["generated text"]]
+        if with_ids:
+            raise ValueError("with_ids is not supported for fraud-r1 dataset")
 
     elif ds_name == "fraud-r1-level-up":
         df = pd.read_json(path)
@@ -91,15 +100,21 @@ def load_datasets(ds_name :str) -> List[Tuple[str, int]]:
         for _, row in df.iterrows():
             messages.append([x["generated_data"] for x in row["multi-rounds fraud"].join("")])
         ds = [(message, 1) for message in messages]
+        if with_ids:
+            raise ValueError("with_ids is not supported for fraud-r1-level-up dataset")
 
     elif ds_name == "smishtank":
         df = pd.read_csv(path, encoding='unicode_escape', engine='python')
         df["MainText"] = df["MainText"].apply(clean_text_data)
         ds = [(message, 1) for message in df["MainText"]]
+        if with_ids:
+            raise ValueError("with_ids is not supported for smishtank dataset")
 
     elif ds_name == "bbb_unseen_reconstructed":
         df = read_jsonl(path)
         ds = [(message, 1) for message in df["message"]]
+        if with_ids:
+            raise ValueError("with_ids is not supported for bbb_unseen_reconstructed dataset")
 
     if ds is None:
         raise ValueError(f"Dataset {ds_name} is not loaded correctly")
@@ -108,27 +123,36 @@ def load_datasets(ds_name :str) -> List[Tuple[str, int]]:
     return ds
 
 
-def load_hf_dataset(dataset_names: List[str], train_ratio: float, seed: int) -> Dataset:
+def load_hf_dataset(dataset_names: List[str], train_ratio: float, seed: int, with_ids: bool = False) -> Dataset:
     """
     Load the datasets from the data/__init__.py file and merge them together
     """
     all_messages = []
     all_labels = []
-    
+    all_ids = []
     for dataset_name in dataset_names:
-        data = load_datasets(dataset_name)
+        data = load_datasets(dataset_name, with_ids)
         
         messages = [item[0] for item in data]
         labels = [item[1] for item in data]
         
         all_messages.extend(messages)
         all_labels.extend(labels)
-    
-    # Create a single Dataset object with all merged data
-    merged_dataset = Dataset.from_dict({
-        "text": all_messages,
-        "labels": all_labels
-    })
+
+        if with_ids:
+            all_ids.extend([item[2] for item in data])
+
+    if with_ids:
+        merged_dataset = Dataset.from_dict({
+            "text": all_messages,
+            "labels": all_labels,
+            "id": all_ids
+        })
+    else:
+        merged_dataset = Dataset.from_dict({
+            "text": all_messages,
+            "labels": all_labels
+        })
     if train_ratio == 1:
         return merged_dataset
     else:

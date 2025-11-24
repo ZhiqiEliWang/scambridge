@@ -3,13 +3,13 @@ task: reasoning_correction
 ground_truth_data: data/hybrid_data/clean_psyscam_hybrid.jsonl
 reasoning_to_be_corrected: results/llm_query/scam_classification_results_psyscam_gpt_oss_120b_medium_analytical_prompt.jsonl
 
-llm: gemini/gemini-3-pro-preview
-generation_schema: reasoning_correction_reasoning_gemini_3
+llm: gemini/gemini-2.5-pro
+generation_schema: reasoning_correction_reasoning_gemini_2.5_pro
 template: apply_reasoning_correction_template
 cache_system_prompt: true
 
 output_directory: results/llm_query
-output_file: reasoning_correction_results_psyscam_gemini_3_pro_medium_gemini_3_prompt.jsonl
+output_file: reasoning_correction_results_psyscam_gemini_2.5_pro.jsonl
 
 
 test: false

@@ -23,7 +23,12 @@ DATASETS = {
         "composition": "scam_only"
     },
     "psyscam_hybrid": {
-        "path": "data/hybrid_data/psy_scam_hybrid.jsonl",
+        "path": "data/hybrid_data/psyscam_hybrid.jsonl",
+        "type": "HYBRID_DATASETS",
+        "composition": "scam_ham"
+    },
+    "clean_psyscam_hybrid": {
+        "path": "data/hybrid_data/clean_psyscam_hybrid.jsonl",
         "type": "HYBRID_DATASETS",
         "composition": "scam_ham"
     },
@@ -36,6 +41,12 @@ DATASETS = {
     # Fraud-R1-level up (https://huggingface.co/datasets/Chouoftears/Fraud-R1-LLM-Defense-Fraud-Benchmark)
     "fraud-r1-level-up": {
         "path": "data/llm_data/FP-levelup-English.json",
+        "type": "SYNTHETIC_DATASETS",
+        "composition": "scam_only"
+    },
+    # BBB filtered dataset
+    "bbb_unseen_reconstructed": {
+        "path": "data/bbb_data/bbb_unseen_reconstructed.jsonl",
         "type": "SYNTHETIC_DATASETS",
         "composition": "scam_only"
     },

@@ -1,5 +1,7 @@
 # PT Based Scam Detection and Explaination
 
+NOTE: This version should be the internal version for the project. The internal version should have every script for this project (including finetuning, data preparation, etc.). The camera ready version should be the version that is used for replicating the results in the paper. The camera ready version should be using our fine-tuned models instead of having to train them from scratch.
+
 An LLM-based system for detecting and explaining psychological techniques (PTs) in scam messages using various language models and fine-tuning techniques.
 
 ## Setup

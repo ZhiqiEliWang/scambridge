@@ -1,0 +1,38 @@
+# Configuration for model performance evaluation
+# This config runs multiple models on a dataset and compares their performance
+
+dataset: "clean_psyscam_hybrid"  # Dataset name from data.dataset.load_datasets()
+ids_file: "data/fine_tuning_data/psyscam_gpt_oss_120b_test/ids.json"
+output_directory: "results/evals/fine_tune_vs_non_finetune_psyscam_test"
+test: false  # Set to true to limit to small subset for testing
+seed: 42
+
+# List of models to evaluate
+models:
+  # teacher model
+  - name: "teacher-model (gpt-oss:120b)"
+    llm: "ollama/gpt-oss:120b"
+    generation_schema: "scam_classification_reasoning"
+    template_name: "pt_based_analytical_classification_prompt"  
+    template_params: {}  # Optional params to pass to template function
+    cache_system_prompt: True
+    reasoning_config: "medium"  # For gpt-oss models: "low", "medium", "high"
+  
+  # student before fine-tuning
+  - name: "student-b4-fine-tuning (qwen3:0.6b)"
+    llm: "ollama/qwen3:0.6b"
+    generation_schema: "scam_classification_reasoning"
+    template_name: "pt_based_analytical_classification_prompt"
+    template_params: {}
+    cache_system_prompt: True
+    reasoning_config: None # None will default to "true"
+  
+  # student after fine-tuning
+  - name: "student-after-fine-tuning (qwen3:0.6b)"
+    llm: "ollama/psyscam_oss120b_to_qwen0.6b:latest"
+    generation_schema: "scam_classification_reasoning"
+    template_name: "pt_based_for_distilled_model_prompt"
+    template_params: {}
+    cache_system_prompt: True
+    reasoning_config: None # None will default to "true"
+

@@ -65,7 +65,7 @@ thinking_tags=("<think>", "</think>"), filter_correct_only=True):
         dict_data = {
             "messages": [
                 {"role": "system", "content": system_prompt},
-                {"role": "user", "content": inputs[i]},
+                {"role": "user", "content": f"Message: {inputs[i]}"},
                 {"role": "assistant", "content": assistant_content}
             ],
         }

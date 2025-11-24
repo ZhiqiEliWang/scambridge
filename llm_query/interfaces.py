@@ -31,17 +31,14 @@ generation_schemas = {
         "reasoning_effort" : "low",
     },
     "scam_classification_reasoning": {
-        "temperature": 0.7,
+        "temperature": 0.9,
         "top_p": 0.9,
         "max_tokens": 4096,
-        "n": 1,
-        "thinking": {"type": "enabled", "budget_tokens": -1}, # -1 for dynamic thinking
     },
     "scam_classification": {
-        "temperature": 0.7,
+        "temperature": 0.9,
         "top_p": 0.9,
         "max_tokens": 4096,
-        "n": 1,
         "thinking": {"type": "disabled"},
     },
     "scam_cleaning": {
@@ -54,6 +51,10 @@ generation_schemas = {
     "reasoning_correction_reasoning_gemini_3": {
         "temperature": 1,
         "reasoning_effort": "low"
+    },
+    "reasoning_correction_reasoning_gemini_2.5_pro": {
+        "temperature": 1,
+        "thinking": {"type": "enabled", "budget_tokens": -1}
     }
 }
 
@@ -84,7 +85,6 @@ def query_gemini(user_prompt, system_prompt, model, generation_schema, response_
                 ]},
             {"role": "user", "content": user_prompt}
         ],
-        # response_format={"type": "json_object"}, # liteLLM + vertex doesn't support Pydantic models
         response_format={"type": "json_object", "response_schema": response_schema.model_json_schema()},
         **generation_schemas[generation_schema]
     )
@@ -95,7 +95,6 @@ def query_gemini(user_prompt, system_prompt, model, generation_schema, response_
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt}
             ],
-        # response_format={"type": "json_object"}, # liteLLM + vertex doesn't support Pydantic models
         response_format={"type": "json_object", "response_schema": response_schema.model_json_schema()},
         **generation_schemas[generation_schema]
     )
@@ -112,7 +111,6 @@ def query_ollama(user_prompt, system_prompt, model, generation_schema, response_
         "temperature": generation_schemas[generation_schema]["temperature"],
         "top_p": generation_schemas[generation_schema]["top_p"],
         "max_tokens": generation_schemas[generation_schema]["max_tokens"],
-        "n": generation_schemas[generation_schema]["n"],
     }
     # Use provided reasoning_effort if available
     if reasoning_effort is not None and reasoning_effort != "None":
@@ -199,6 +197,7 @@ class LLM_Interface:
         elif "ollama" in self.model.lower():
             # remove the ollama prefix from the model name
             model = self.model.replace("ollama/", "")
+            # ollama manage its own caching mechanism
             return query_ollama(user_prompt, 
                                 system_prompt, 
                                 model, 

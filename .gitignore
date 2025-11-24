@@ -3,7 +3,7 @@ data/llm_data/*.jsonl
 data/llm_data/synthetic_ds/*.jsonl
 data/llm_data/synthetic_ds/*.json
 data/bbb_data/
-data/
+data/fine_tuning_data/
 results/
 models/
 hydra_logs/
@@ -12,4 +12,3 @@ wandb/
 *.pdf
 llama.cpp/
 llama_factory_saves/
-config/keys.py

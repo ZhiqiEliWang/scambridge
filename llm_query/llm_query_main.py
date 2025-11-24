@@ -13,6 +13,7 @@ from omegaconf import DictConfig
 import pandas as pd
 import pickle
 import pydantic
+import time
 
 from llm_query.interfaces import LLM_Interface
 from llm_query.utils import RateLimiter, msg_id, write_jsonl, load_done_ids, load_markers, mkdir_p, load_csv
@@ -128,7 +129,7 @@ def run_scam_to_ham_task(cfg, llm_interface, rate_limiter):
         write_jsonl(out_path, {"id": scam["id"], "message": scam["message"], "pt": scam.get("pt", {}), "scam": 1})
 
     # Generate synthetic dataset
-    id = len(scams)
+    id = len(scams)+1 # start from the next id
     for scam in tqdm(scams, desc="Generating scam samples"):
         if id in done:
             id += 1
@@ -182,7 +183,7 @@ def run_scam_classification_task(cfg, llm_interface, rate_limiter, template):
     done = load_done_ids(out_path)
     mkdir_p(cfg.output_directory)
     
-    i = 0
+    i = 1 # start from 1 since psyscam is 1-indexed
     if template == "apply_scam_classification_template_reduced_fp":
         template_func = apply_scam_classification_template_reduced_fp
     elif template == "apply_scam_classification_template":
@@ -270,17 +271,29 @@ def run_reasoning_correction_task(cfg, llm_interface: LLM_Interface, rate_limite
             continue
         
         input_entry = input_dict_list[id]
-        ground_truth_entry = ground_truth_dict_list[id+1] # the id is 1-indexed in the psy_scam_hybrid.jsonl file
+        ground_truth_entry = ground_truth_dict_list[id] 
         pts_input = sorted(input_entry["pt_identified"].keys())
         pts_gt = sorted([pt for pt in ground_truth_entry["features"].keys() if ground_truth_entry["features"][pt] == "1"])
         if input_entry["prediction_with_pt"] != input_entry["gt"] or pts_input != pts_gt:
-            for _ in range(5):
-                system_prompt, user_prompt, response_schema = apply_reasoning_correction_template(input_entry["message"], input_entry["thinking_with_pt"], ground_truth_entry["scam"], str(ground_truth_entry["features"]))
-                response = llm_interface.llm_reasoning_correction(user_prompt, system_prompt, response_schema, cfg.cache_system_prompt,
-                                                           reasoning_effort=cfg.get("gpt_reasoning_effort"))
-                json_response = handle_reasoning_correction_response(response_schema, response.content)
-                if "error" not in json_response:
-                    break
+            json_response = {"error": "Max retries exceeded"}
+            for attempt in range(5):
+                try:
+                    system_prompt, user_prompt, response_schema = apply_reasoning_correction_template(input_entry["message"], input_entry["thinking_with_pt"], ground_truth_entry["scam"], str(ground_truth_entry["features"]))
+                    response = llm_interface.llm_reasoning_correction(user_prompt, system_prompt, response_schema, cfg.cache_system_prompt,
+                                                               reasoning_effort=cfg.get("gpt_reasoning_effort"))
+                    json_response = handle_reasoning_correction_response(response_schema, response.content)
+                    if "error" not in json_response:
+                        break
+                except Exception as e:
+                    print(f"Attempt {attempt + 1} failed for ID {id}: {type(e).__name__}: {str(e)}")
+                    json_response = {"error": f"{type(e).__name__}: {str(e)}"}
+                    if attempt < 4:  # Don't sleep on last attempt
+                        time.sleep(2)  # Brief delay before retry
+                    else:
+                        # Re-raise the exception on the last attempt to crash the script
+                        raise
+            if "error" in json_response:
+                raise RuntimeError(f"Failed to process ID {id} after 5 attempts: {json_response.get('error')}")
             reconstrcted_raw_output_with_pt = ScamClassificationResponse(scam=input_entry["gt"], features=json_response["corrected_pt_output"]).model_dump_json()
             entry_to_write = {"id": input_entry["id"], 
             "message": input_entry["message"], 

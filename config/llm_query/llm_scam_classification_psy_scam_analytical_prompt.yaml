@@ -8,7 +8,7 @@ llm: ollama/gpt-oss:120b
 # llm: ollama/qwen3:0.6b
 # generation_schema: scam_classification # scam_classification_reasoning if we want reasoning
 generation_schema: scam_classification_reasoning
-dataset: "psyscam_hybrid"
+dataset: "clean_psyscam_hybrid"
 cache_system_prompt: true
 output_directory: results/llm_query
 output_file: scam_classification_results_psyscam_gpt_oss_120b_medium_analytical_prompt.jsonl
