@@ -272,8 +272,8 @@ def run_reasoning_correction_task(cfg, llm_interface: LLM_Interface, rate_limite
         
         input_entry = input_dict_list[id]
         ground_truth_entry = ground_truth_dict_list[id] 
-        pts_input = sorted(input_entry["pt_identified"].keys())
-        pts_gt = sorted([pt for pt in ground_truth_entry["features"].keys() if ground_truth_entry["features"][pt] == "1"])
+        pts_input = sorted([pt for pt in input_entry["pt_identified"].keys() if input_entry["pt_identified"][pt] != ""])
+        pts_gt = sorted([pt for pt in ground_truth_entry["features"].keys() if ground_truth_entry["features"][pt] == 1])
         if input_entry["prediction_with_pt"] != input_entry["gt"] or pts_input != pts_gt:
             json_response = {"error": "Max retries exceeded"}
             for attempt in range(5):

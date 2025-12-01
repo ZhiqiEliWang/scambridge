@@ -35,12 +35,24 @@ generation_schemas = {
         "top_p": 0.9,
         "max_tokens": 4096,
     },
+    "scam_classification_reasoning_qwen3": {
+        "temperature": 0.6,
+        "top_p": 0.95,
+        "top_k": 20,
+        "max_tokens": 4096,
+    },
+    "scam_classification_reasoning_deepseek-r1": {
+        "temperature": 0.6,
+        "top_p": 0.95,
+        "max_tokens": 4096,
+    },
     "scam_classification": {
         "temperature": 0.9,
         "top_p": 0.9,
         "max_tokens": 4096,
         "thinking": {"type": "disabled"},
     },
+    
     "scam_cleaning": {
         "temperature": 0.7,
         "top_p": 0.9,
@@ -50,7 +62,7 @@ generation_schemas = {
     },
     "reasoning_correction_reasoning_gemini_3": {
         "temperature": 1,
-        "reasoning_effort": "low"
+        "reasoning_effort": "high"
     },
     "reasoning_correction_reasoning_gemini_2.5_pro": {
         "temperature": 1,

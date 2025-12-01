@@ -4,25 +4,12 @@ import json
 import os
 from sklearn.model_selection import train_test_split
 from llm_query.utils import mkdir_p
-from llm_query.templates import ScamClassificationResponse
+from train.prepare_distillation_dataset import (minimal_system_prompt, 
+full_system_prompt, save_dataset)
 
-minimal_system_prompt = """Identify psychological techniques, then classify as scam (1) or legitimate (0).
-
-Psychological techniques:
-- Authority and Impersonation
-- Phantom Riches
-- Fear and Intimidation
-- Liking
-- Urgency and Scarcity
-- Pretext and Trust
-- Reciprocity
-- Consistency
-- Social Proof
-
-Output: JSON with 'features' dict (PT name → snippet, empty if absent) and 'scam' (0 or 1)."""
 
 def load_and_convert_to_sharegpt(input_file, system_prompt, 
-thinking_tags=("<think>", "</think>"), filter_correct_only=True):
+thinking_tags=("<think>", "</think>")):
     """
     Load model output file and convert to sharegpt format
 
@@ -30,7 +17,6 @@ thinking_tags=("<think>", "</think>"), filter_correct_only=True):
         input_file: the input file to convert (jsonl file)
         system_prompt: the system prompt to use for the conversion
         thinking_tags: the tags to use for the thinking
-        filter_correct_only: if True, only include correct predictions
     
     Returns:
         tuple: (list of conversation data in sharegpt format, list of ids)
@@ -47,12 +33,9 @@ thinking_tags=("<think>", "</think>"), filter_correct_only=True):
             if "meta" in line:
                 continue
             line_json = json.loads(line)
-            # filter out incorrect predictions
-            if filter_correct_only and int(line_json["prediction_with_pt"]) != int(line_json["gt"]):
-                continue
             inputs.append(line_json["message"])
-            outputs.append(line_json["raw_output_with_pt"])
-            thinkings.append(line_json["thinking_with_pt"])
+            outputs.append(line_json["corrected_raw_output_with_pt"])
+            thinkings.append(line_json["correct_reasoning"])
             ids.append(line_json["id"])
 
     
@@ -91,42 +74,6 @@ thinking_tags=("<think>", "</think>")):
         
 
 
-def save_dataset(data, output_dir, ds_name):
-    """
-    Save dataset with dataset_info.json
-    
-    Args:
-        data: list of conversation data
-        output_dir: directory to save the dataset
-        ds_name: name of the dataset
-    """
-    mkdir_p(output_dir)
-    
-    # write dataset_info.json
-    dataset_info = {
-        ds_name: {
-            "file_name": "data.json",
-            "formatting": "sharegpt",
-            "columns": {
-                "messages": "messages"
-            },
-            "tags": {
-                "role_tag": "role",
-                "content_tag": "content",
-                "user_tag": "user",
-                "assistant_tag": "assistant",
-                "system_tag": "system"
-            }
-        }
-    }
-    with open(os.path.join(output_dir, "dataset_info.json"), 'w') as f:
-        json.dump(dataset_info, f)
-    
-    # write data.json
-    with open(os.path.join(output_dir, "data.json"), 'w') as f:
-        json.dump(data, f, indent=2)
-
-
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--input_file", type=str, required=True)
@@ -134,21 +81,36 @@ if __name__ == "__main__":
     parser.add_argument("--ds_name", type=str, required=True)
     parser.add_argument("--test_size", type=float, required=True, 
                         help="Proportion of dataset to include in test split (0.0 to 1.0)")
+    parser.add_argument("--full_system_prompt", action="store_true", default=False,
+                        help="Use full system prompt")
+    parser.add_argument("--train_id_file", type=str, required=False,
+                        default=None,
+                        help="File containing training IDs")
+    parser.add_argument("--test_id_file", type=str, required=False,
+                        default=None,
+                        help="File containing test IDs")
     args = parser.parse_args()
 
     # Convert model output to sharegpt format
     thinking_tags = ("<think>", "</think>")
     all_data, all_ids = load_and_convert_to_sharegpt(
         args.input_file, 
-        minimal_system_prompt, 
+        full_system_prompt if args.full_system_prompt else minimal_system_prompt, 
         thinking_tags
     )
     
-    # Split into train and test (with stratification on IDs)
-    train_data, test_data, train_ids, test_ids = train_test_split(
-        all_data, all_ids, test_size=args.test_size, random_state=42
-    )
-    
+    if args.train_id_file is not None and args.test_id_file is not None:
+        with open(args.train_id_file, 'r') as f:
+            train_ids = json.load(f)
+        with open(args.test_id_file, 'r') as f:
+            test_ids = json.load(f)
+        train_data = [data for data, id in zip(all_data, all_ids) if id in train_ids]
+        test_data = [data for data, id in zip(all_data, all_ids) if id in test_ids]
+    else:
+        train_data, test_data, train_ids, test_ids = train_test_split(
+            all_data, all_ids, test_size=args.test_size, random_state=42
+        )
+        
     # Save train dataset
     train_ds_name = f"{args.ds_name}_train"
     train_output_dir = os.path.join(args.output_dir, train_ds_name)

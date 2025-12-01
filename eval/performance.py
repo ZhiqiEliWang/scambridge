@@ -377,13 +377,15 @@ def main(cfg: DictConfig):
     print(f"{'='*60}\n")
 
     mkdir_p(cfg.output_directory)
-    
+
+    ids_file_dir = cfg.get("ids_file", None)
+
     # Load dataset
     if not os.path.exists(os.path.join(cfg.output_directory, "dataset.jsonl")):
         print(f"Loading dataset from {cfg.dataset} and dumping to dataset.jsonl...")
-        dataset = load_datasets(cfg.dataset, with_ids=cfg.ids_file is not None)
-        if cfg.ids_file is not None:
-            with open(cfg.ids_file, 'r') as f:
+        dataset = load_datasets(cfg.dataset, with_ids=True)
+        if ids_file_dir is not None:
+            with open(ids_file_dir, 'r') as f:
                 ids = json.load(f)
             dataset = [x for x in dataset if x[2] in ids]
 

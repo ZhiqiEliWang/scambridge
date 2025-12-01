@@ -46,7 +46,7 @@ DATASETS = {
     },
     # BBB filtered dataset
     "bbb_unseen_reconstructed": {
-        "path": "data/bbb_data/bbb_unseen_reconstructed.jsonl",
+        "path": "data/bbb_data/bbb_unseen_reconstructed/bbb_unseen_reconstructed.jsonl",
         "type": "SYNTHETIC_DATASETS",
         "composition": "scam_only"
     },

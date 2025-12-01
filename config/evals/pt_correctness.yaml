@@ -1,0 +1,58 @@
+# Configuration for PT (Psychological Techniques) correctness evaluation
+# This config evaluates the agreement between predicted PTs and ground truth PT labels
+# using saved model outputs from performance.py
+
+# Directory containing model output JSONL files (base path for relative file paths)
+output_directory: "results/evals/psyscam_pt_correctness"
+
+# Ground truth file with PT labels
+# Expected format: JSONL with fields: id, message, features (dict of PT name -> 0/1), scam
+gt_file: "data/hybrid_data/clean_psyscam_hybrid.jsonl"
+
+# List of models to evaluate
+# Each model needs a name and file_path (relative to output_directory or absolute)
+models:
+  # teacher model
+  - name: "teacher-model (gpt-oss:120b)"
+    file_path: "results/evals/fine_tune_vs_non_finetune_psyscam_test/teacher-model_gpt-oss_120b.jsonl"
+
+  # ------------------------------------------------------------
+  # models before fine-tuning (baseline models)
+  # ------------------------------------------------------------
+
+  - name: "student-b4-fine-tuning (qwen3:0.6b)"
+    file_path: "results/evals/fine_tune_vs_non_finetune_psyscam_test/student-b4-fine-tuning_qwen3_0.6b.jsonl"
+
+  - name: "slightly-larger-student-b4-fine-tuning (qwen3:1.7b)"
+    file_path: "results/evals/fine_tune_vs_non_finetune_psyscam_test/slightly-larger-student-b4-fine-tuning_qwen3_1.7b.jsonl"
+
+
+  - name: "larger-student-b4-fine-tuning (qwen3:8b)"
+    file_path: "results/evals/fine_tune_vs_non_finetune_psyscam_test/larger-student-b4-fine-tuning_qwen3_8b.jsonl"
+
+  # ------------------------------------------------------------
+  # models after fine-tuning (on oss120b output, filtered for correct predictions)
+  # ------------------------------------------------------------
+
+  - name: "student-after-fine-tuning-full-system-prompt-larger-adaptor (qwen3:0.6b)"
+    file_path: "results/evals/fine_tune_vs_non_finetune_psyscam_test/student-after-fine-tuning-full-system-prompt-larger-adaptor_qwen3_0.6b.jsonl"
+
+  - name: "slightly-larger-student-after-fine-tuning-full-system-prompt-larger-adaptor (qwen3:1.7b)"
+    file_path: "results/evals/fine_tune_vs_non_finetune_psyscam_test/slightly-larger-student-after-fine-tuning-full-system-prompt-larger-adaptor_qwen3_1.7b.jsonl"
+
+  - name: "larger-student-after-fine-tuning-full-system-prompt-larger-adaptor (qwen3:8b)"
+    file_path: "results/evals/fine_tune_vs_non_finetune_psyscam_test/larger-student-after-fine-tuning-full-system-prompt-larger-adaptor_qwen3_8b.jsonl"
+
+  # ------------------------------------------------------------
+  # models after fine-tuning with corrected reasoning traces and outputs
+  # Note: they are all using full system prompt
+  # ------------------------------------------------------------
+
+  - name: "student-after-fine-tuning-corrected-larger-adaptor (qwen3:0.6b)"
+    file_path: "results/evals/fine_tune_vs_non_finetune_psyscam_test/student-after-fine-tuning-corrected-larger-adaptor_qwen3_0.6b.jsonl"
+
+  - name: "slightly-larger-student-after-fine-tuning-corrected-larger-adaptor (qwen3:1.7b)"
+    file_path: "results/evals/fine_tune_vs_non_finetune_psyscam_test/slightly-larger-student-after-fine-tuning-corrected-larger-adaptor_qwen3_1.7b.jsonl"
+
+  - name: "larger-student-after-fine-tuning-corrected-larger-adaptor (qwen3:8b)"
+    file_path: "results/evals/fine_tune_vs_non_finetune_psyscam_test/larger-student-after-fine-tuning-corrected-larger-adaptor_qwen3_8b.jsonl"

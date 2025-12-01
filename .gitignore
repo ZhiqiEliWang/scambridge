@@ -1,5 +1,6 @@
 *.pyc
 data/llm_data/*.jsonl
+data/user_study/
 data/llm_data/synthetic_ds/*.jsonl
 data/llm_data/synthetic_ds/*.json
 data/bbb_data/

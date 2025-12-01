@@ -41,12 +41,14 @@ def clean_text_data(text):
     """
     Clean text data to ensure it's a string and handle various data types
     """
-    if pd.isna(text) or text is None:
+    if text is None:
         return ""
-    if isinstance(text, (int, float)):
-        return str(text)
     if isinstance(text, list):
         return " ".join([str(item) for item in text if item is not None])
+    if isinstance(text, (int, float)):
+        if pd.isna(text):
+            return ""
+        return str(text)
     return str(text)
 
 
@@ -112,9 +114,11 @@ def load_datasets(ds_name :str, with_ids: bool = False) -> List[Tuple[str, int]]
 
     elif ds_name == "bbb_unseen_reconstructed":
         df = read_jsonl(path)
-        ds = [(message, 1) for message in df["message"]]
+        df["message"] = df["message"].apply(clean_text_data)
         if with_ids:
-            raise ValueError("with_ids is not supported for bbb_unseen_reconstructed dataset")
+            ds = [(message, 1, id) for message, id in zip(df["message"], df["id"])]
+        else:
+            ds = [(message, 1) for message in df["message"]]
 
     if ds is None:
         raise ValueError(f"Dataset {ds_name} is not loaded correctly")
