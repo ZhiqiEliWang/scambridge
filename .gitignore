@@ -1,10 +1,8 @@
 *.pyc
-data/llm_data/*.jsonl
-data/user_study/
-data/llm_data/synthetic_ds/*.jsonl
-data/llm_data/synthetic_ds/*.json
-data/bbb_data/
-data/fine_tuning_data/
+# Ignore everything in data/ except Python files
+data/**
+!data/**/
+!data/**/*.py
 results/
 models/
 hydra_logs/

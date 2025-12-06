@@ -16,7 +16,6 @@ models:
     template_name: "pt_based_analytical_classification_prompt"  
     template_params: {}  # Optional params to pass to template function
     cache_system_prompt: True
-    reasoning_config: "medium"  # For gpt-oss models: "low", "medium", "high"
 
   # ------------------------------------------------------------
   # models before fine-tuning (vanilla prompt)
@@ -27,7 +26,6 @@ models:
     template_name: "simple_classification_prompt"
     template_params: {}
     cache_system_prompt: True
-    reasoning_config: None # None will default to "true"
 
   - name: "student-w-vanilla-prompt (qwen3:1.7b)"
     llm: "ollama/qwen3:1.7b-fp16"
@@ -35,7 +33,6 @@ models:
     template_name: "simple_classification_prompt"
     template_params: {}
     cache_system_prompt: True
-    reasoning_config: None # None will default to "true"
 
   - name: "student-w-vanilla-prompt (qwen3:8b)"
     llm: "ollama/qwen3:8b-fp16"
@@ -43,7 +40,6 @@ models:
     template_name: "simple_classification_prompt"
     template_params: {}
     cache_system_prompt: True
-    reasoning_config: None # None will default to "true"
 
   - name: "student-w-vanilla-prompt (deepseek-r1:8b)"
     llm: "ollama/deepseek-r1:8b-llama-distill-fp16"
@@ -51,7 +47,37 @@ models:
     template_name: "simple_classification_prompt"
     template_params: {}
     cache_system_prompt: True
-    reasoning_config: None # None will default to "true"
+
+  - name: "student-w-vanilla-prompt (llama3.1:8b)"
+    llm: "ollama/llama3.1:8b-instruct-fp16"
+    generation_schema: "scam_classification_llama3.1"
+    template_name: "simple_classification_prompt"
+    template_params: {}
+    cache_system_prompt: True
+
+  # ------------------------------------------------------------
+  # models before fine-tuning (vanilla prompt, non-reasoning)
+  # ------------------------------------------------------------
+  - name: "student-w-vanilla-prompt-non-reasoning (qwen3:0.6b)"
+    llm: "ollama/qwen3:0.6b-fp16"
+    generation_schema: "scam_classification_llama3.1"
+    template_name: "simple_classification_prompt"
+    template_params: {}
+    cache_system_prompt: True
+
+  - name: "student-w-vanilla-prompt-non-reasoning (qwen3:1.7b)"
+    llm: "ollama/qwen3:1.7b-fp16"
+    generation_schema: "scam_classification_llama3.1"
+    template_name: "simple_classification_prompt"
+    template_params: {}
+    cache_system_prompt: True
+
+  - name: "student-w-vanilla-prompt-non-reasoning (qwen3:8b)"
+    llm: "ollama/qwen3:8b-fp16"
+    generation_schema: "scam_classification_llama3.1"
+    template_name: "simple_classification_prompt"
+    template_params: {}
+    cache_system_prompt: True
 
   # ------------------------------------------------------------
   # Fraud-r1 helpful assistance prompt
@@ -62,7 +88,6 @@ models:
     template_name: "fraud_r1_helpful_assistance_prompt"
     template_params: {}
     cache_system_prompt: True
-    reasoning_config: None # None will default to "true"
 
   - name: "student-w-fraud-r1-helpful-assistance-prompt (qwen3:1.7b)"
     llm: "ollama/qwen3:1.7b-fp16"
@@ -70,7 +95,6 @@ models:
     template_name: "fraud_r1_helpful_assistance_prompt"
     template_params: {}
     cache_system_prompt: True
-    reasoning_config: None # None will default to "true"
 
   - name: "student-w-fraud-r1-helpful-assistance-prompt (qwen3:8b)"
     llm: "ollama/qwen3:8b-fp16"
@@ -78,7 +102,6 @@ models:
     template_name: "fraud_r1_helpful_assistance_prompt"
     template_params: {}
     cache_system_prompt: True
-    reasoning_config: None # None will default to "true"
 
   - name: "student-w-fraud-r1-helpful-assistance-prompt (deepseek-r1:8b)"
     llm: "ollama/deepseek-r1:8b-llama-distill-fp16"
@@ -86,7 +109,6 @@ models:
     template_name: "fraud_r1_helpful_assistance_prompt"
     template_params: {}
     cache_system_prompt: True
-    reasoning_config: None # None will default to "true"
 
 
   # ------------------------------------------------------------
@@ -100,7 +122,6 @@ models:
     template_name: "pt_based_analytical_classification_prompt"
     template_params: {}
     cache_system_prompt: True
-    reasoning_config: None # None will default to "true"
 
   # slightly larger student
   - name: "student-b4-fine-tuning (qwen3:1.7b)"
@@ -109,7 +130,6 @@ models:
     template_name: "pt_based_analytical_classification_prompt"
     template_params: {}
     cache_system_prompt: True
-    reasoning_config: None # None will default to "true"
 
   # larger student
   - name: "student-b4-fine-tuning (qwen3:8b)"
@@ -118,7 +138,6 @@ models:
     template_name: "pt_based_analytical_classification_prompt"
     template_params: {}
     cache_system_prompt: True
-    reasoning_config: None # None will default to "true"
 
   - name: "student-b4-fine-tuning (deepseek-r1:8b)"
     llm: "ollama/deepseek-r1:8b-llama-distill-fp16"
@@ -126,8 +145,13 @@ models:
     template_name: "pt_based_analytical_classification_prompt"
     template_params: {}
     cache_system_prompt: True
-    reasoning_config: None # None will default to "true"
 
+  - name: "student-b4-fine-tuning (llama3.1:8b)"
+    llm: "ollama/llama3.1:8b-instruct-fp16"
+    generation_schema: "scam_classification_llama3.1"
+    template_name: "pt_based_analytical_classification_prompt"
+    template_params: {}
+    cache_system_prompt: True
 
   # ------------------------------------------------------------
   # models after fine-tuning (on oss120b output, filtered for correct predictions)
@@ -141,7 +165,6 @@ models:
   #   template_name: "pt_based_analytical_classification_prompt" # full system prompt
   #   template_params: {}
   #   cache_system_prompt: True
-  #   reasoning_config: None # None will default to "true"
 
   # student after fine-tuning (full system prompt with larger adaptor)
   - name: "student-after-fine-tuning-full-system-prompt-larger-adaptor (qwen3:0.6b)"
@@ -150,7 +173,6 @@ models:
     template_name: "pt_based_analytical_classification_prompt" # full system prompt
     template_params: {}
     cache_system_prompt: True
-    reasoning_config: None # None will default to "true"
 
   # # student after fine-tuning (full system prompt with even larger adaptor)
   # - name: "student-after-fine-tuning-full-system-prompt-even-larger-adaptor (qwen3:0.6b)"
@@ -159,7 +181,6 @@ models:
   #   template_name: "pt_based_analytical_classification_prompt" # full system prompt
   #   template_params: {}
   #   cache_system_prompt: True
-  #   reasoning_config: None # None will default to "true"
 
   # slightly larger student after fine-tuning (full system prompt with larger adaptor)
   - name: "student-after-fine-tuning-full-system-prompt-larger-adaptor (qwen3:1.7b)"
@@ -168,7 +189,6 @@ models:
     template_name: "pt_based_analytical_classification_prompt" # full system prompt
     template_params: {}
     cache_system_prompt: True
-    reasoning_config: None # None will default to "true" 
 
   # larger student after fine-tuning (full system prompt with larger adaptor)
   - name: "student-after-fine-tuning-full-system-prompt-larger-adaptor (qwen3:8b)"
@@ -177,7 +197,6 @@ models:
     template_name: "pt_based_analytical_classification_prompt" # full system prompt
     template_params: {}
     cache_system_prompt: True
-    reasoning_config: None # None will default to "true"
 
   - name: "student-after-fine-tuning-full-system-prompt-larger-adaptor (deepseek-r1:8b)"
     llm: "ollama/deepseek-r1_8b_distilled_full_system_prompt_larger_adapter:latest"
@@ -185,7 +204,13 @@ models:
     template_name: "pt_based_analytical_classification_prompt" # full system prompt
     template_params: {}
     cache_system_prompt: True
-    reasoning_config: None # None will default to "true"
+
+  - name: "student-after-fine-tuning (llama3.1:8b)"
+    llm: "ollama/llama3.1_8b_distilled:latest"
+    generation_schema: "scam_classification_reasoning_llama3.1"
+    template_name: "pt_based_analytical_classification_prompt" # full system prompt
+    template_params: {}
+    cache_system_prompt: True
 
 
   # ------------------------------------------------------------
@@ -200,16 +225,14 @@ models:
     template_name: "pt_based_analytical_classification_prompt" # full system prompt
     template_params: {}
     cache_system_prompt: True
-    reasoning_config: None # None will default to "true"
 
   # slightly larger student after fine-tuning (full system prompt with larger adaptor)
-  - name: "larger-student-after-fine-tuning-corrected-larger-adaptor (qwen3:1.7b)"
+  - name: "student-after-fine-tuning-corrected-larger-adaptor (qwen3:1.7b)"
     llm: "ollama/qwen3_1.7b_distilled_corrected_larger_adapter:latest"
     generation_schema: "scam_classification_reasoning_qwen3"
     template_name: "pt_based_analytical_classification_prompt" # full system prompt
     template_params: {}
     cache_system_prompt: True
-    reasoning_config: None # None will default to "true"
 
   # larger student after fine-tuning (full system prompt with larger adaptor)
   - name: "student-after-fine-tuning-corrected-larger-adaptor (qwen3:8b)"
@@ -218,7 +241,6 @@ models:
     template_name: "pt_based_analytical_classification_prompt" # full system prompt
     template_params: {}
     cache_system_prompt: True
-    reasoning_config: None # None will default to "true"
 
   - name: "student-after-fine-tuning-corrected-larger-adaptor (deepseek-r1:8b)"
     llm: "ollama/deepseek-r1_8b_distilled_corrected_larger_adapter:latest"
@@ -226,4 +248,41 @@ models:
     template_name: "pt_based_analytical_classification_prompt" # full system prompt
     template_params: {}
     cache_system_prompt: True
-    reasoning_config: None # None will default to "true"
+
+  # ------------------------------------------------------------
+  # Proprietory models
+  # ------------------------------------------------------------
+  - name: "gpt-5.1-reasoning-pt"
+    llm: "openai/gpt-5.1"
+    generation_schema: "scam_classification_reasoning_gpt_5.1"
+    template_name: "pt_based_analytical_classification_prompt" # full system prompt
+    template_params: {} 
+    cache_system_prompt: True
+
+  - name: "gpt-5.1-no-reasoning-pt"
+    llm: "openai/gpt-5.1"
+    generation_schema: "scam_classification_gpt_5.1"
+    template_name: "pt_based_analytical_classification_prompt" # full system prompt
+    template_params: {} 
+    cache_system_prompt: True
+
+  - name: "gpt-5.1-reasoning"
+    llm: "openai/gpt-5.1"
+    generation_schema: "scam_classification_reasoning_gpt_5.1"
+    template_name: "simple_classification_prompt" # full system prompt
+    template_params: {} 
+    cache_system_prompt: True
+
+  - name: "gpt-5.1-no-reasoning"
+    llm: "openai/gpt-5.1"
+    generation_schema: "scam_classification_gpt_5.1"
+    template_name: "simple_classification_prompt" # full system prompt
+    template_params: {} 
+    cache_system_prompt: True
+
+  - name: "gemini-3-pro-pt"
+    llm: "gemini/gemini-3-pro-preview"
+    generation_schema: "scam_classification_reasoning_gemini_3_pro"
+    template_name: "pt_based_analytical_classification_prompt" # full system prompt
+    template_params: {}
+    cache_system_prompt: True

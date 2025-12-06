@@ -50,4 +50,15 @@ DATASETS = {
         "type": "SYNTHETIC_DATASETS",
         "composition": "scam_only"
     },
+    # ephishllm dataset (https://arxiv.org/abs/2509.01791)
+    "ephishllm_english": {
+        "path": "data/llm_data/ephishLLM.json",
+        "type": "SYNTHETIC_DATASETS",
+        "composition": "scam_ham"
+    },
+    "ephishllm": {
+        "path": "data/llm_data/ephishLLM.json",
+        "type": "SYNTHETIC_DATASETS",
+        "composition": "scam_ham"
+    },
 }

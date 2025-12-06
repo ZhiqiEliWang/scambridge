@@ -120,6 +120,20 @@ def load_datasets(ds_name :str, with_ids: bool = False) -> List[Tuple[str, int]]
         else:
             ds = [(message, 1) for message in df["message"]]
 
+    elif ds_name == "ephishllm_english" or ds_name == "ephishllm":
+        df = pd.read_json(path)
+        if ds_name == "ephishllm_english":
+            # remove non english messages
+            df = df[df["Language"] == "en"]
+        # remove messages with empty subject or body
+        df = df[df["Subject"].notna() & df["Body"].notna()]
+        df["message"] = df["Subject"].apply(clean_text_data) + "\n" + df["Body"].apply(clean_text_data)
+        ds = [(message, label) for message, label in zip(df["message"], df["type"])]
+        if with_ids:
+            ds = [(message, label, id) for message, label, id in zip(df["message"], df["type"], df["id"])]
+        else:
+            ds = [(message, label) for message, label in zip(df["message"], df["type"])]
+
     if ds is None:
         raise ValueError(f"Dataset {ds_name} is not loaded correctly")
     # remove entry with empty message

@@ -61,6 +61,7 @@ from omegaconf import DictConfig
 import os
 from datasets import Dataset
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
+import random
 
 from llm_query.interfaces import LLM_Interface
 from llm_query.utils import mkdir_p
@@ -262,8 +263,7 @@ def run_model_inference(
                 user_prompt=user_prompt,
                 system_prompt=system_prompt,
                 response_schema=response_schema,
-                cache_system_prompt=model_cfg.get("cache_system_prompt", False),
-                reasoning_effort=model_cfg.get("reasoning_effort", None)
+                cache_system_prompt=model_cfg.get("cache_system_prompt", False)
             )
             
             # Parse response
@@ -394,6 +394,33 @@ def main(cfg: DictConfig):
             dataset = dataset[:5]
             print(f"Test mode: Limited to {len(dataset)} samples")
 
+        # Limit dataset size
+        if cfg.ds_size is not None:
+            if cfg.ds_scam_ham_ratio is not None:
+                scam_size = int(cfg.ds_size * cfg.ds_scam_ham_ratio)
+                ham_size = cfg.ds_size - scam_size
+                
+                all_scam = [x for x in dataset if x[1] == 1]
+                all_ham = [x for x in dataset if x[1] == 0]
+                
+                # Check if we have enough samples
+                if len(all_scam) < scam_size:
+                    raise ValueError(f"Not enough scam samples: need {scam_size}, but only have {len(all_scam)}")
+                if len(all_ham) < ham_size:
+                    raise ValueError(f"Not enough ham samples: need {ham_size}, but only have {len(all_ham)}")
+                
+                # Sample from each category
+                sampled_scam = random.sample(all_scam, scam_size)
+                sampled_ham = random.sample(all_ham, ham_size)
+                
+                # Combine and shuffle
+                dataset = sampled_scam + sampled_ham
+                random.shuffle(dataset)
+                print(f"Sampled {scam_size} scam and {ham_size} ham samples (total: {len(dataset)})")
+            else:
+                dataset = dataset[:cfg.ds_size]
+                print(f"Limited dataset to {len(dataset)} samples")
+
         # dump dataset 
         with open(os.path.join(cfg.output_directory, "dataset.jsonl"), 'w') as f:
             for item in dataset:
@@ -439,8 +466,7 @@ def main(cfg: DictConfig):
                     "generation_schema": model_cfg.generation_schema,
                     "template_name": model_cfg.template_name,
                     "template_params": dict(model_cfg.get("template_params", {})),
-                    "cache_system_prompt": model_cfg.get("cache_system_prompt", False),
-                    "reasoning_effort": model_cfg.get("reasoning_effort", None)
+                    "cache_system_prompt": model_cfg.get("cache_system_prompt", False)
                 },
                 "metrics": metrics,
                 "num_errors": error_count
@@ -489,8 +515,7 @@ def main(cfg: DictConfig):
                 "generation_schema": model_cfg.generation_schema,
                 "template_name": model_cfg.template_name,
                 "template_params": dict(model_cfg.get("template_params", {})),
-                "cache_system_prompt": model_cfg.get("cache_system_prompt", False),
-                "reasoning_effort": model_cfg.get("reasoning_effort", None)
+                "cache_system_prompt": model_cfg.get("cache_system_prompt", False)
             },
             "metrics": metrics,
             "num_errors": inference_results["error_count"]

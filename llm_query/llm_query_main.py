@@ -20,7 +20,7 @@ from llm_query.utils import RateLimiter, msg_id, write_jsonl, load_done_ids, loa
 from llm_query.templates import (apply_marking_template, apply_scam_to_ham_template, apply_scam_classification_template, 
                         apply_scam_classification_template_reduced_fp, apply_scam_cleaning_template,
                         apply_scam_classification_template_analytical,
-                        apply_reasoning_correction_template, ScamClassificationResponse)
+                        apply_reasoning_correction_template, ScamClassificationResponse, Features)
 from llm_query.response_handlers import (handle_marking_response, handle_scam_to_ham_response, 
                     handle_scam_classification_response, handle_scam_cleaning_response, handle_reasoning_correction_response)
 
@@ -294,7 +294,7 @@ def run_reasoning_correction_task(cfg, llm_interface: LLM_Interface, rate_limite
                         raise
             if "error" in json_response:
                 raise RuntimeError(f"Failed to process ID {id} after 5 attempts: {json_response.get('error')}")
-            reconstrcted_raw_output_with_pt = ScamClassificationResponse(scam=input_entry["gt"], features=json_response["corrected_pt_output"]).model_dump_json()
+            reconstrcted_raw_output_with_pt = ScamClassificationResponse(scam=input_entry["gt"], features=Features.from_dict(json_response["corrected_pt_output"])).model_dump_json()
             entry_to_write = {"id": input_entry["id"], 
             "message": input_entry["message"], 
             "gt": input_entry["gt"], 

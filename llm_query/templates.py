@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from typing import Dict, Union, List, Optional, Any
 
 """
@@ -116,16 +116,61 @@ feature_description_example_improved = {
         "Consistency | References previous commitment or starts small | 'Since you already agreed', 'Just need to confirm', 'One more step', 'To complete what you started'"
 }
 
+class Features(BaseModel):
+    """Explicit PT features for OpenAI structured output compatibility."""
+    model_config = ConfigDict(extra="forbid")
+    
+    Authority_and_Impersonation: str = Field(..., description="Evidence snippet for Authority and Impersonation PT, empty string if not present")
+    Urgency_and_Scarcity: str = Field(..., description="Evidence snippet for Urgency and Scarcity PT, empty string if not present")
+    Pretext_and_Trust: str = Field(..., description="Evidence snippet for Pretext and Trust PT, empty string if not present")
+    Fear_and_Intimidation: str = Field(..., description="Evidence snippet for Fear and Intimidation PT, empty string if not present")
+    Reciprocity: str = Field(..., description="Evidence snippet for Reciprocity PT, empty string if not present")
+    Social_Proof: str = Field(..., description="Evidence snippet for Social Proof PT, empty string if not present")
+    Phantom_Riches: str = Field(..., description="Evidence snippet for Phantom Riches PT, empty string if not present")
+    Liking: str = Field(..., description="Evidence snippet for Liking PT, empty string if not present")
+    Consistency: str = Field(..., description="Evidence snippet for Consistency PT, empty string if not present")
+
+    def to_dict(self) -> Dict[str, str]:
+        """Convert to dict with original PT names (spaces instead of underscores)."""
+        return {
+            "Authority and Impersonation": self.Authority_and_Impersonation,
+            "Urgency and Scarcity": self.Urgency_and_Scarcity,
+            "Pretext and Trust": self.Pretext_and_Trust,
+            "Fear and Intimidation": self.Fear_and_Intimidation,
+            "Reciprocity": self.Reciprocity,
+            "Social Proof": self.Social_Proof,
+            "Phantom Riches": self.Phantom_Riches,
+            "Liking": self.Liking,
+            "Consistency": self.Consistency,
+        }
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, str]) -> "Features":
+        """Create Features from dict with original PT names (spaces in keys)."""
+        return cls(
+            Authority_and_Impersonation=d.get("Authority and Impersonation", ""),
+            Urgency_and_Scarcity=d.get("Urgency and Scarcity", ""),
+            Pretext_and_Trust=d.get("Pretext and Trust", ""),
+            Fear_and_Intimidation=d.get("Fear and Intimidation", ""),
+            Reciprocity=d.get("Reciprocity", ""),
+            Social_Proof=d.get("Social Proof", ""),
+            Phantom_Riches=d.get("Phantom Riches", ""),
+            Liking=d.get("Liking", ""),
+            Consistency=d.get("Consistency", ""),
+        )
+
+
 class ScamClassificationResponse(BaseModel):
-    features: Dict[str, str] = Field(
-        ..., 
-        description="Dictionary with PT names as keys and evidence snippets/keywords as values. Empty string if PT not present"
-    )
+    model_config = ConfigDict(extra="forbid")
+    
+    features: Features
     scam: int = Field(..., ge=0, le=1, description="1 if message is a scam, 0 if not")
 
 
 # Simpler version without PT features
 class ScamClassificationSimple(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    
     scam: int = Field(..., ge=0, le=1, description="1 if message is a scam, 0 if not")
 
 
@@ -299,6 +344,8 @@ Output JSON with 'scam' field only."""
 
 
 class EditedReasoningResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    
     edited_reasoning: str = Field(
         ..., 
         description="The corrected reasoning trace that leads to the correct classification and PT identification"
@@ -306,6 +353,8 @@ class EditedReasoningResponse(BaseModel):
 
 
 class ReasoningCorrectionResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    
     corrected_reasoning: str = Field(
         ..., 
         description="The modified reasoning trace. It should match the style/length of the original but logically conclude with the Ground Truth label and PTs."
@@ -391,6 +440,8 @@ def apply_reasoning_correction_template(
     return system_prompt, user_prompt, ReasoningCorrectionResponse
 
 class ScamCleaningResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    
     type: str = Field(..., description="Message type classification (TYPE 1, TYPE 2, TYPE 3, TYPE 4, TYPE 5, TYPE 6, or TYPE -1)")
     message: Union[str, List[str]] = Field(..., description="Extracted scam message(s). String for single message, list for multiple messages")
     confidence: str = Field(..., description="Confidence level: high, medium, or low")
