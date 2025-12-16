@@ -13,6 +13,8 @@ cache_system_prompt: true
 output_directory: results/llm_query
 output_file: scam_classification_results_psyscam_qwen3_0.6b_reduced_fp.jsonl
 
+pt_only: false
+
 # template: apply_scam_classification_template
 template: apply_scam_classification_template_reduced_fp
 

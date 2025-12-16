@@ -10,6 +10,7 @@ INPUT:
 
 OUTPUT:
 - pt_correctness.json: Per-model PT metrics (accuracy, precision, recall, F1 for each PT)
+- pt_correctness_*.pdf: Publication-ready plots
 
 USAGE:
     python eval/pt_correctness.py --config-name=pt_correctness
@@ -22,10 +23,18 @@ from typing import Dict, List, Any, Optional
 import hydra
 from omegaconf import DictConfig
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
+import matplotlib.pyplot as plt
+import seaborn as sns
+import numpy as np
+import pandas as pd
 
 from llm_query.templates import ScamClassificationResponse
 from llm_query.response_handlers import handle_response_with_pydantic
 from llm_query.utils import mkdir_p
+
+# Set seaborn style for publication-ready plots
+sns.set_context("paper")
+sns.set_style("whitegrid")
 
 
 # The 9 PT names used in the framework
@@ -292,6 +301,284 @@ def resolve_model_file_path(file_path: str) -> Path:
     return Path(file_path)
 
 
+def format_model_name(name: str) -> str:
+    """
+    Format model name for display in plots.
+    Keeps the descriptive prefix and model size for readability.
+    
+    Args:
+        name: Full model name (e.g., "student-after-fine-tuning-corrected-gemini-3-larger-adaptor (qwen3:0.6b)")
+    
+    Returns:
+        Formatted name (e.g., "ft-corrected-gemini3 (qwen3:0.6b)")
+    """
+    # Extract model size from parentheses if present
+    model_size = ""
+    prefix = name
+    if "(" in name:
+        prefix = name.split("(")[0].strip()
+        model_size = name.split("(")[-1].rstrip(")")
+    
+    # Shorten common prefixes
+    prefix_mappings = {
+        "teacher-model": "teacher",
+        "student-b4-fine-tuning": "baseline",
+        "student-after-fine-tuning-full-system-prompt-larger-adaptor": "ft-full-prompt",
+        "student-after-fine-tuning-corrected-larger-adaptor": "ft-corrected",
+        "student-after-fine-tuning-corrected-gemini-3-larger-adaptor": "ft-corrected-gemini3",
+    }
+    
+    formatted_prefix = prefix_mappings.get(prefix, prefix)
+    
+    if model_size:
+        return f"{formatted_prefix} ({model_size})"
+    return formatted_prefix
+
+
+def create_model_comparison_plot(
+    model_summaries: List[Dict[str, Any]], 
+    output_dir: Path
+) -> None:
+    """
+    Create a bar chart comparing Macro F1, Micro F1, and Exact Match Rate across models.
+    
+    Args:
+        model_summaries: List of model summary dictionaries
+        output_dir: Directory to save the plot
+    """
+    fig, ax = plt.subplots(figsize=(12, 6))
+    
+    model_names = [s["name"] for s in model_summaries]
+    # Format model names for display
+    display_names = [format_model_name(name) for name in model_names]
+    
+    x = np.arange(len(model_names))
+    width = 0.25
+    
+    macro_f1 = [s["macro_f1"] for s in model_summaries]
+    micro_f1 = [s["micro_f1"] for s in model_summaries]
+    exact_match = [s["exact_match_rate"] for s in model_summaries]
+    
+    bars1 = ax.bar(x - width, macro_f1, width, label="Macro F1", color=sns.color_palette("deep")[0])
+    bars2 = ax.bar(x, micro_f1, width, label="Micro F1", color=sns.color_palette("deep")[1])
+    bars3 = ax.bar(x + width, exact_match, width, label="Exact Match", color=sns.color_palette("deep")[2])
+    
+    ax.set_ylabel("Score", fontsize=11)
+    ax.set_xlabel("Model", fontsize=11)
+    ax.set_title("PT Detection Performance Comparison", fontsize=12, fontweight="bold")
+    ax.set_xticks(x)
+    ax.set_xticklabels(display_names, rotation=45, ha="right", fontsize=9)
+    ax.legend(loc="upper right", fontsize=9)
+    ax.set_ylim(0, 1.0)
+    
+    # Add value labels on bars
+    for bars in [bars1, bars2, bars3]:
+        for bar in bars:
+            height = bar.get_height()
+            ax.annotate(f"{height:.2f}",
+                        xy=(bar.get_x() + bar.get_width() / 2, height),
+                        xytext=(0, 2),
+                        textcoords="offset points",
+                        ha="center", va="bottom", fontsize=7)
+    
+    plt.tight_layout()
+    output_path = output_dir / "pt_correctness_model_comparison.pdf"
+    plt.savefig(output_path, bbox_inches="tight")
+    plt.close()
+    print(f"Saved model comparison plot to: {output_path}")
+
+
+def create_per_pt_heatmap(
+    all_results: Dict[str, Any], 
+    output_dir: Path
+) -> None:
+    """
+    Create a heatmap showing F1 scores for each PT across all models.
+    
+    Args:
+        all_results: Full results dictionary with model metrics
+        output_dir: Directory to save the plot
+    """
+    models_data = all_results["models"]
+    if not models_data:
+        return
+    
+    # Build dataframe for heatmap
+    model_names = list(models_data.keys())
+    display_names = [format_model_name(name) for name in model_names]
+    
+    # Shorten PT names for display
+    pt_short_names = {
+        "Authority and Impersonation": "Authority",
+        "Consistency": "Consistency",
+        "Fear and Intimidation": "Fear",
+        "Liking": "Liking",
+        "Phantom Riches": "Phantom Riches",
+        "Pretext and Trust": "Pretext",
+        "Reciprocity": "Reciprocity",
+        "Social Proof": "Social Proof",
+        "Urgency and Scarcity": "Urgency"
+    }
+    
+    data = []
+    for model_name in model_names:
+        model_metrics = models_data[model_name]
+        row = {pt_short_names[pt]: model_metrics["per_pt"][pt]["f1"] for pt in PT_NAMES}
+        data.append(row)
+    
+    df = pd.DataFrame(data, index=display_names)
+    
+    fig, ax = plt.subplots(figsize=(12, max(6, len(model_names) * 0.6)))
+    
+    sns.heatmap(
+        df, 
+        annot=True, 
+        fmt=".2f", 
+        cmap="YlGnBu",
+        vmin=0, 
+        vmax=1,
+        ax=ax,
+        annot_kws={"fontsize": 8},
+        cbar_kws={"label": "F1 Score"}
+    )
+    
+    ax.set_title("Per-PT F1 Scores Across Models", fontsize=12, fontweight="bold")
+    ax.set_xlabel("Psychological Technique", fontsize=11)
+    ax.set_ylabel("Model", fontsize=11)
+    plt.xticks(rotation=45, ha="right", fontsize=9)
+    plt.yticks(fontsize=9)
+    
+    plt.tight_layout()
+    output_path = output_dir / "pt_correctness_heatmap.pdf"
+    plt.savefig(output_path, bbox_inches="tight")
+    plt.close()
+    print(f"Saved per-PT heatmap to: {output_path}")
+
+
+def create_per_pt_bar_chart(
+    all_results: Dict[str, Any], 
+    output_dir: Path
+) -> None:
+    """
+    Create a grouped bar chart showing per-PT metrics (Precision, Recall, F1) averaged across models.
+    
+    Args:
+        all_results: Full results dictionary with model metrics
+        output_dir: Directory to save the plot
+    """
+    models_data = all_results["models"]
+    if not models_data:
+        return
+    
+    # Shorten PT names for display
+    pt_short_names = {
+        "Authority and Impersonation": "Authority",
+        "Consistency": "Consistency",
+        "Fear and Intimidation": "Fear",
+        "Liking": "Liking",
+        "Phantom Riches": "Phantom Riches",
+        "Pretext and Trust": "Pretext",
+        "Reciprocity": "Reciprocity",
+        "Social Proof": "Social Proof",
+        "Urgency and Scarcity": "Urgency"
+    }
+    
+    # Average metrics across all models for each PT
+    avg_metrics = {pt: {"precision": [], "recall": [], "f1": []} for pt in PT_NAMES}
+    
+    for model_metrics in models_data.values():
+        for pt in PT_NAMES:
+            avg_metrics[pt]["precision"].append(model_metrics["per_pt"][pt]["precision"])
+            avg_metrics[pt]["recall"].append(model_metrics["per_pt"][pt]["recall"])
+            avg_metrics[pt]["f1"].append(model_metrics["per_pt"][pt]["f1"])
+    
+    # Compute averages
+    pt_labels = [pt_short_names[pt] for pt in PT_NAMES]
+    precision_avg = [np.mean(avg_metrics[pt]["precision"]) for pt in PT_NAMES]
+    recall_avg = [np.mean(avg_metrics[pt]["recall"]) for pt in PT_NAMES]
+    f1_avg = [np.mean(avg_metrics[pt]["f1"]) for pt in PT_NAMES]
+    
+    fig, ax = plt.subplots(figsize=(10, 5))
+    
+    x = np.arange(len(PT_NAMES))
+    width = 0.25
+    
+    bars1 = ax.bar(x - width, precision_avg, width, label="Precision", color=sns.color_palette("deep")[0])
+    bars2 = ax.bar(x, recall_avg, width, label="Recall", color=sns.color_palette("deep")[1])
+    bars3 = ax.bar(x + width, f1_avg, width, label="F1", color=sns.color_palette("deep")[2])
+    
+    ax.set_ylabel("Score", fontsize=11)
+    ax.set_xlabel("Psychological Technique", fontsize=11)
+    ax.set_title("Per-PT Metrics (Averaged Across Models)", fontsize=12, fontweight="bold")
+    ax.set_xticks(x)
+    ax.set_xticklabels(pt_labels, rotation=45, ha="right", fontsize=9)
+    ax.legend(loc="upper right", fontsize=9)
+    ax.set_ylim(0, 1.0)
+    
+    plt.tight_layout()
+    output_path = output_dir / "pt_correctness_per_pt_avg.pdf"
+    plt.savefig(output_path, bbox_inches="tight")
+    plt.close()
+    print(f"Saved per-PT average metrics plot to: {output_path}")
+
+
+def create_metrics_radar_chart(
+    model_summaries: List[Dict[str, Any]], 
+    all_results: Dict[str, Any],
+    output_dir: Path,
+    max_models: int = 5
+) -> None:
+    """
+    Create a radar chart comparing top models across different PTs.
+    
+    Args:
+        model_summaries: List of model summary dictionaries
+        all_results: Full results dictionary with model metrics
+        output_dir: Directory to save the plot
+        max_models: Maximum number of models to display (top by macro F1)
+    """
+    models_data = all_results["models"]
+    if not models_data or len(models_data) < 2:
+        return
+    
+    # Select top models by macro F1
+    sorted_summaries = sorted(model_summaries, key=lambda x: x["macro_f1"], reverse=True)[:max_models]
+    selected_models = [s["name"] for s in sorted_summaries]
+    
+    # Shorten PT names
+    pt_short_names = ["Authority", "Consistency", "Fear", "Liking", 
+                      "Phantom", "Pretext", "Reciprocity", "Social", "Urgency"]
+    
+    # Prepare data
+    angles = np.linspace(0, 2 * np.pi, len(PT_NAMES), endpoint=False).tolist()
+    angles += angles[:1]  # Complete the loop
+    
+    fig, ax = plt.subplots(figsize=(10, 8), subplot_kw=dict(polar=True))
+    
+    colors = sns.color_palette("deep", n_colors=len(selected_models))
+    
+    for idx, model_name in enumerate(selected_models):
+        model_metrics = models_data[model_name]
+        values = [model_metrics["per_pt"][pt]["f1"] for pt in PT_NAMES]
+        values += values[:1]  # Complete the loop
+        
+        display_name = format_model_name(model_name)
+        ax.plot(angles, values, 'o-', linewidth=1.5, label=display_name, color=colors[idx])
+        ax.fill(angles, values, alpha=0.1, color=colors[idx])
+    
+    ax.set_xticks(angles[:-1])
+    ax.set_xticklabels(pt_short_names, fontsize=9)
+    ax.set_ylim(0, 1)
+    ax.set_title("Top Models: Per-PT F1 Comparison", fontsize=12, fontweight="bold", pad=20)
+    ax.legend(loc="upper right", bbox_to_anchor=(1.45, 1.0), fontsize=8)
+    
+    plt.tight_layout()
+    output_path = output_dir / "pt_correctness_radar.pdf"
+    plt.savefig(output_path, bbox_inches="tight")
+    plt.close()
+    print(f"Saved radar chart to: {output_path}")
+
+
 @hydra.main(config_path="../config/evals", config_name="pt_correctness", version_base=None)
 def main(cfg: DictConfig):
     """
@@ -375,6 +662,27 @@ def main(cfg: DictConfig):
         print(f"\nBest Macro F1: {best_macro_f1['name']} ({best_macro_f1['macro_f1']:.4f})")
     
     print(f"\nResults saved to: {output_file}")
+    
+    # Generate publication-ready plots
+    print(f"\n{'='*70}")
+    print("GENERATING PLOTS")
+    print(f"{'='*70}")
+    
+    output_path = Path(cfg.output_directory)
+    
+    # Model comparison bar chart
+    create_model_comparison_plot(model_summaries, output_path)
+    
+    # Per-PT heatmap across models
+    create_per_pt_heatmap(all_results, output_path)
+    
+    # Per-PT metrics averaged across models
+    create_per_pt_bar_chart(all_results, output_path)
+    
+    # Radar chart for top models
+    create_metrics_radar_chart(model_summaries, all_results, output_path)
+    
+    print(f"\nAll plots saved to: {output_path}")
     print("Evaluation complete!")
 
 

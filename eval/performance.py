@@ -383,43 +383,47 @@ def main(cfg: DictConfig):
     # Load dataset
     if not os.path.exists(os.path.join(cfg.output_directory, "dataset.jsonl")):
         print(f"Loading dataset from {cfg.dataset} and dumping to dataset.jsonl...")
-        dataset = load_datasets(cfg.dataset, with_ids=True)
-        if ids_file_dir is not None:
-            with open(ids_file_dir, 'r') as f:
-                ids = json.load(f)
-            dataset = [x for x in dataset if x[2] in ids]
+        if cfg.dataset.endswith("jsonl"): # load directly from jsonl file
+            with open(cfg.dataset, 'r') as f:
+                dataset = [(item["message"], item["label"], item["id"]) for item in [json.loads(line) for line in f]]
+        else:
+            dataset = load_datasets(cfg.dataset, with_ids=True)
+            if ids_file_dir is not None:
+                with open(ids_file_dir, 'r') as f:
+                    ids = json.load(f)
+                dataset = [x for x in dataset if x[2] in ids]
 
-        # Limit dataset size in test mode
-        if cfg.test:
-            dataset = dataset[:5]
-            print(f"Test mode: Limited to {len(dataset)} samples")
+            # Limit dataset size in test mode
+            if cfg.test:
+                dataset = dataset[:5]
+                print(f"Test mode: Limited to {len(dataset)} samples")
 
-        # Limit dataset size
-        if cfg.ds_size is not None:
-            if cfg.ds_scam_ham_ratio is not None:
-                scam_size = int(cfg.ds_size * cfg.ds_scam_ham_ratio)
-                ham_size = cfg.ds_size - scam_size
-                
-                all_scam = [x for x in dataset if x[1] == 1]
-                all_ham = [x for x in dataset if x[1] == 0]
-                
-                # Check if we have enough samples
-                if len(all_scam) < scam_size:
-                    raise ValueError(f"Not enough scam samples: need {scam_size}, but only have {len(all_scam)}")
-                if len(all_ham) < ham_size:
-                    raise ValueError(f"Not enough ham samples: need {ham_size}, but only have {len(all_ham)}")
-                
-                # Sample from each category
-                sampled_scam = random.sample(all_scam, scam_size)
-                sampled_ham = random.sample(all_ham, ham_size)
-                
-                # Combine and shuffle
-                dataset = sampled_scam + sampled_ham
-                random.shuffle(dataset)
-                print(f"Sampled {scam_size} scam and {ham_size} ham samples (total: {len(dataset)})")
-            else:
-                dataset = dataset[:cfg.ds_size]
-                print(f"Limited dataset to {len(dataset)} samples")
+            # Limit dataset size
+            if cfg.ds_size is not None:
+                if cfg.ds_scam_ham_ratio is not None:
+                    scam_size = int(cfg.ds_size * cfg.ds_scam_ham_ratio)
+                    ham_size = cfg.ds_size - scam_size
+                    
+                    all_scam = [x for x in dataset if x[1] == 1]
+                    all_ham = [x for x in dataset if x[1] == 0]
+                    
+                    # Check if we have enough samples
+                    if len(all_scam) < scam_size:
+                        raise ValueError(f"Not enough scam samples: need {scam_size}, but only have {len(all_scam)}")
+                    if len(all_ham) < ham_size:
+                        raise ValueError(f"Not enough ham samples: need {ham_size}, but only have {len(all_ham)}")
+                    
+                    # Sample from each category
+                    sampled_scam = random.sample(all_scam, scam_size)
+                    sampled_ham = random.sample(all_ham, ham_size)
+                    
+                    # Combine and shuffle
+                    dataset = sampled_scam + sampled_ham
+                    random.shuffle(dataset)
+                    print(f"Sampled {scam_size} scam and {ham_size} ham samples (total: {len(dataset)})")
+                else:
+                    dataset = dataset[:cfg.ds_size]
+                    print(f"Limited dataset to {len(dataset)} samples")
 
         # dump dataset 
         with open(os.path.join(cfg.output_directory, "dataset.jsonl"), 'w') as f:

@@ -202,7 +202,7 @@ class LLM_Interface:
 
     def get_metadata(self):
         # model name
-        if "gemini" in self.model.lower():
+        if "gemini/" in self.model.lower():
             model_full_name = self.model
         elif "ollama" in self.model.lower():
             model_full_name = self.model
@@ -222,7 +222,7 @@ class LLM_Interface:
         }
 
     def llm_marking(self, prompt, markers=None):
-        if "gemini" in self.model.lower():
+        if "gemini/" in self.model.lower():
             return query_gemini(prompt, 
                                 "",
                                 self.model, 
@@ -232,7 +232,7 @@ class LLM_Interface:
             raise NotImplementedError("LLM model not supported")
 
     def llm_synthesize_data(self, prompt):
-        if "gemini" in self.model.lower():
+        if "gemini/" in self.model.lower():
             return query_gemini(prompt, 
                                 "",
                                 self.model, 
@@ -243,7 +243,7 @@ class LLM_Interface:
 
     def llm_scam_classification(self, user_prompt, system_prompt, response_schema, cache_system_prompt: bool, reasoning_effort=None):
         litellm.enable_json_schema_validation=True
-        if "gemini" in self.model.lower():
+        if "gemini/" in self.model.lower():
             return query_gemini(user_prompt, 
                                 system_prompt, 
                                 self.model, 
@@ -273,7 +273,7 @@ class LLM_Interface:
 
     def llm_scam_cleaning(self, user_prompt, system_prompt, response_schema, cache_system_prompt: bool, reasoning_effort=None):
         litellm.enable_json_schema_validation=True
-        if "gemini" in self.model.lower():
+        if "gemini/" in self.model.lower():
             return query_gemini(user_prompt, 
                                 system_prompt, 
                                 self.model, 
@@ -293,7 +293,7 @@ class LLM_Interface:
 
     def llm_reasoning_correction(self, user_prompt, system_prompt, response_schema, cache_system_prompt: bool, reasoning_effort=None):
         litellm.enable_json_schema_validation=True
-        if "gemini" in self.model.lower():
+        if "gemini/" in self.model.lower():
             return query_gemini(user_prompt, 
                                 system_prompt, 
                                 self.model, 

@@ -7,7 +7,7 @@ CUDA_VISIBLE_DEVICES=0,1 llamafactory-cli train \
     --finetuning_type lora \
     --template deepseekr1 \
     --flash_attn auto \
-    --dataset_dir /home/eliwang/scam-detect/data/fine_tuning_data/psyscam_train_oss_corrected/psyscam_gpt_oss_120b_corrected_train \
+    --dataset_dir /home/eliwang/scam-detect/data/fine_tuning_data/gemini_2.5_corrected/psyscam_gpt_oss_120b_corrected_train \
     --dataset psyscam_gpt_oss_120b_corrected_train \
     --cutoff_len 8192 \
     --learning_rate 5e-4 \

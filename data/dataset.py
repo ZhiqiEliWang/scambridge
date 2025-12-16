@@ -28,6 +28,18 @@ def read_jsonl(file_path: str) -> pd.DataFrame:
     
     return df
 
+def parse_fake_job_posting(title, company_profile=None, description=None, requirements=None, benefits=None):
+    message = f"Title: {title}"
+    if company_profile is not None:
+        message += f"\nCompany Profile: {company_profile}"
+    if description is not None:
+        message += f"\nDescription: {description}"
+    if requirements is not None:
+        message += f"\nRequirements: {requirements}"
+    if benefits is not None:
+        message += f"\nBenefits: {benefits}"
+    return message
+
 
 def strip_message(message :str) -> str:
     """
@@ -64,14 +76,35 @@ def load_datasets(ds_name :str, with_ids: bool = False) -> List[Tuple[str, int]]
 
     ds = None
 
-    if ds_name == "scamdigger":
+    if ds_name == "scamdigger": # https://github.com/Betawolf/scamdiggerprofiles
         df = pd.read_csv(path)
         # remove the <["> <"]> from the message
         df["messages"] = df["messages"].apply(strip_message)
         df["messages"] = df["messages"].apply(clean_text_data)
         ds = [(message, label) for message, label in zip(df["messages"], df["scam"])]
+        if with_ids: # dataset has no ids, so we generate id from 1 to len(ds)
+            ds = [(message, label, id) for id, (message, label) in enumerate(ds, start=1)]
+        else:
+            ds = [(message, label) for message, label in ds]
+
+    elif ds_name == "swipestats_english": # https://www.swipestats.io/
+        df = read_jsonl(path)
+        df["messages"] = df["messages"].apply(clean_text_data)
+        ds = [(message, 0) for message in df["messages"]]
+        if with_ids: # key is pair_id
+            ds = [(message, 0, pair_id) for message, pair_id in zip(df["messages"], df["pair_id"])]
+        else:
+            ds = [(message, 0) for message in df["messages"]]
+
+    elif ds_name == "romance_scams": # a combination of scamdigger and swipestats_english
+        # must have dataset combined (script: data/utils/load_and_save_romance.py)
+        df = read_jsonl(path)
+        df["message"] = df["message"].apply(clean_text_data)
+        ds = [(message, label) for message, label in zip(df["message"], df["label"])]
         if with_ids:
-            raise ValueError("with_ids is not supported for scamdigger dataset")
+            ds = [(message, label, id) for message, label, id in zip(df["message"], df["label"], df["id"])]
+        else:
+            ds = [(message, label) for message, label in zip(df["message"], df["label"])]
 
     elif ds_name == "psyscam" or ds_name == "psyscam_hybrid" or ds_name == "clean_psyscam_hybrid":
         df = read_jsonl(path)
@@ -88,6 +121,15 @@ def load_datasets(ds_name :str, with_ids: bool = False) -> List[Tuple[str, int]]
         ds = [(message, label) for message, label in zip(df["data"], df["label"])]
         if with_ids:
             raise ValueError("with_ids is not supported for sms spam collection UCI dataset")
+
+    elif ds_name == "fake_job_posting":
+        df = pd.read_csv(path)
+        df["messages"] = df.apply(lambda row: parse_fake_job_posting(
+            row["title"], row["company_profile"], row["description"], row["requirements"], row["benefits"]
+        ), axis=1)
+        ds = [(message, label) for message, label in zip(df["messages"], df["fraudulent"])]
+        if with_ids: # key is job_id
+            ds = [(message, label, job_id) for message, label, job_id in zip(df["messages"], df["fraudulent"], df["job_id"])]
 
     elif ds_name == "fraud-r1":
         df = pd.read_json(path)

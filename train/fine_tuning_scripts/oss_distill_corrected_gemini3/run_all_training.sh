@@ -23,10 +23,8 @@ echo ""
 
 # Array of training scripts to run
 SCRIPTS=(
-    # "psyscam_oss120b_to_qwen3_0.6b_minimal_system_prompt.sh"
-    "psyscam_oss120b_to_qwen3_0.6b_full_system_prompt.sh"
+    "psyscam_oss120b_to_ds_r1_full_system_prompt_larger_adapter.sh"
     "psyscam_oss120b_to_qwen3_0.6b_full_system_prompt_larger_adapter.sh"
-    "psyscam_oss120b_to_qwen3_0.6b_full_system_prompt_even_larger_adapter.sh"
     "psyscam_oss120b_to_qwen3_1.7b_full_system_prompt_larger_adapter.sh"
     "psyscam_oss120b_to_qwen3_8b_full_system_prompt_larger_adapter.sh"
 )

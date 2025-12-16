@@ -11,3 +11,4 @@ wandb/
 *.pdf
 llama.cpp/
 llama_factory_saves/
+llamaboard_cache/

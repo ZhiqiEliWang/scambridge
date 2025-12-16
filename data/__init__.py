@@ -5,11 +5,28 @@ DATASETS = {
         "type": "HUMAN_DATASETS",
         "composition": "scam_only"
     },
+    # fake job posting (https://www.kaggle.com/datasets/shivamb/real-or-fake-fake-jobposting-prediction)
+    "fake_job_posting": {
+        "path": "data/real_world_data/fake_job_postings.csv",
+        "type": "HUMAN_DATASETS",
+        "composition": "scam_ham"
+    },
     # psyscam (https://arxiv.org/abs/2505.15017)
     "psyscam": {
         "path": "data/hybrid_data/psy_scam_d2.jsonl",
         "type": "HUMAN_DATASETS",
         "composition": "scam_only"
+    },
+    # swipestats (https://www.swipestats.io/)
+    "swipestats_english": {
+        "path": "data/real_world_data/swipestats_extracted/swipestats_messages_convo.jsonl",
+        "type": "HUMAN_DATASETS",
+        "composition": "ham_only"
+    },
+    "romance_scams": {
+        "path": "N/A", # this is a combination of scamdigger and swipestats_english
+        "type": "HUMAN_DATASETS",
+        "composition": "scam_ham"
     },
     # SMS spam collection UCI (https://archive.ics.uci.edu/dataset/228/sms+spam+collection)
     "sms spam collection UCI": {
