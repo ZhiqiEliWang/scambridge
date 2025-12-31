@@ -19,7 +19,7 @@ echo "Training with datasets: $DATASETS"
 echo "Model name: $MODEL_NAME"
 
 export HF_HUB_CACHE="/data/huggingface_cache"
-CUDA_VISIBLE_DEVICES=0,1 llamafactory-cli train \
+CUDA_VISIBLE_DEVICES=2,3 llamafactory-cli train \
     --stage sft \
     --do_train True \
     --model_name_or_path mistralai/Ministral-3-3B-Instruct-2512 \
@@ -60,7 +60,7 @@ CUDA_VISIBLE_DEVICES=0,1 llamafactory-cli train \
     --per_device_eval_batch_size 4 \
     --run_name "$MODEL_NAME"
 
-CUDA_VISIBLE_DEVICES=0,1 llamafactory-cli export \
+CUDA_VISIBLE_DEVICES=2,3 llamafactory-cli export \
     --model_name_or_path mistralai/Ministral-3-3B-Instruct-2512 \
     --adapter_name_or_path "llama_factory_saves/Ministral-3-3B-Instruct-2512/lora/${MODEL_NAME}" \
     --template ministral3 \

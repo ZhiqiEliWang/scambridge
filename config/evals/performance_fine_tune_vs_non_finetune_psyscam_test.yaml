@@ -50,7 +50,7 @@ models:
 
   - name: "student-w-vanilla-prompt (llama3.1:8b)"
     llm: "ollama/llama3.1:8b-instruct-fp16"
-    generation_schema: "scam_classification_llama3.1"
+    generation_schema: "scam_classification_non_reasoning_llama3.2"
     template_name: "simple_classification_prompt"
     template_params: {}
     cache_system_prompt: True
@@ -60,21 +60,21 @@ models:
   # ------------------------------------------------------------
   - name: "student-w-vanilla-prompt-non-reasoning (qwen3:0.6b)"
     llm: "ollama/qwen3:0.6b-fp16"
-    generation_schema: "scam_classification_llama3.1"
+    generation_schema: "scam_classification_non_reasoning_llama3.2"
     template_name: "simple_classification_prompt"
     template_params: {}
     cache_system_prompt: True
 
   - name: "student-w-vanilla-prompt-non-reasoning (qwen3:1.7b)"
     llm: "ollama/qwen3:1.7b-fp16"
-    generation_schema: "scam_classification_llama3.1"
+    generation_schema: "scam_classification_non_reasoning_llama3.2"
     template_name: "simple_classification_prompt"
     template_params: {}
     cache_system_prompt: True
 
   - name: "student-w-vanilla-prompt-non-reasoning (qwen3:8b)"
     llm: "ollama/qwen3:8b-fp16"
-    generation_schema: "scam_classification_llama3.1"
+    generation_schema: "scam_classification_non_reasoning_llama3.2"
     template_name: "simple_classification_prompt"
     template_params: {}
     cache_system_prompt: True
@@ -148,7 +148,7 @@ models:
 
   - name: "student-b4-fine-tuning (llama3.1:8b)"
     llm: "ollama/llama3.1:8b-instruct-fp16"
-    generation_schema: "scam_classification_llama3.1"
+    generation_schema: "scam_classification_non_reasoning_llama3.2"
     template_name: "pt_based_analytical_classification_prompt"
     template_params: {}
     cache_system_prompt: True
@@ -207,7 +207,7 @@ models:
 
   - name: "student-after-fine-tuning (llama3.1:8b)"
     llm: "ollama/llama3.1_8b_distilled:latest"
-    generation_schema: "scam_classification_reasoning_llama3.1"
+    generation_schema: "scam_classification_reasoning_llama3.2"
     template_name: "pt_based_analytical_classification_prompt" # full system prompt
     template_params: {}
     cache_system_prompt: True
@@ -333,9 +333,30 @@ models:
     template_params: {} 
     cache_system_prompt: True
 
-  # - name: "gemini-3-pro-pt"
-  #   llm: "gemini/gemini-3-pro-preview"
-  #   generation_schema: "scam_classification_reasoning_gemini_3_pro"
-  #   template_name: "pt_based_analytical_classification_prompt" # full system prompt
-  #   template_params: {}
-  #   cache_system_prompt: True
+  - name: "gemini-3-pro-reasoning-pt"
+    llm: "gemini/gemini-3-pro-preview"
+    generation_schema: "scam_classification_reasoning_gemini_3_pro"
+    template_name: "pt_based_analytical_classification_prompt" # full system prompt
+    template_params: {}
+    cache_system_prompt: True
+
+  - name: "gemini-3-pro-no-reasoning-pt"
+    llm: "gemini/gemini-3-pro-preview"
+    generation_schema: "scam_classification_gemini_3_pro"
+    template_name: "pt_based_analytical_classification_prompt" # full system prompt
+    template_params: {}
+    cache_system_prompt: True
+
+  - name: "gemini-3-pro-reasoning"
+    llm: "gemini/gemini-3-pro-preview"
+    generation_schema: "scam_classification_reasoning_gemini_3_pro"
+    template_name: "simple_classification_prompt" # full system prompt
+    template_params: {}
+    cache_system_prompt: True
+
+  - name: "gemini-3-pro-no-reasoning"
+    llm: "gemini/gemini-3-pro-preview"
+    generation_schema: "scam_classification_gemini_3_pro"
+    template_name: "simple_classification_prompt" # full system prompt
+    template_params: {}
+    cache_system_prompt: True

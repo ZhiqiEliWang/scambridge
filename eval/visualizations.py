@@ -1,0 +1,229 @@
+from typing import List, Dict, Any, Tuple
+import os
+
+import matplotlib.pyplot as plt
+import numpy as np
+
+# Use seaborn paper style as a base, but we will override sizes
+try:
+    plt.style.use('seaborn-v0_8-paper')
+except OSError:
+    plt.style.use('seaborn-paper')
+
+# --- CONFIGURATION FOR SINGLE COLUMN PAPER ---
+# Adjust standard parameters to fit a ~3.5 inch column width
+plt.rcParams.update({
+    'font.size': 8,                   
+    'axes.labelsize': 9,              
+    'axes.titlesize': 9,              
+    'xtick.labelsize': 8,             
+    'ytick.labelsize': 8,
+    'legend.fontsize': 7,             
+    'legend.title_fontsize': 8,       
+    'lines.markersize': 5,            
+    'grid.linewidth': 0.5,
+    'lines.linewidth': 1.0
+})
+
+# --- STANDARD COLORS (Tableau Palette) ---
+# Using standard matplotlib 'tab' colors for better distinction and standardization
+type_colors = {
+    'Teacher': 'tab:red',
+    'Vanilla Prompt': 'tab:blue',
+    'Before Fine-tuning': 'tab:purple',
+    'After Fine-tuning (OOD)': 'tab:green',
+    'After Fine-tuning (ID)': 'tab:orange',
+    'helpful Assistant': 'tab:brown',
+    'Other': 'tab:gray'
+}
+
+# Define markers for base models
+base_markers = {
+    'gpt-oss:120b': '*',
+    'qwen3:0.6b': 'o',
+    'qwen3:1.7b': 's',
+    'ds_r1:1.5b': '^',
+    'gemma3:1b': 'v',
+    'llama3.2:1b': 'D',
+}
+
+# Human-readable names for base models
+base_model_display_names = {
+    'gpt-oss:120b': 'GPT-OSS 120B',
+    'qwen3:0.6b': 'Qwen3 0.6B',
+    'qwen3:1.7b': 'Qwen3 1.7B',
+    'ds_r1:1.5b': 'DeepSeek-R1 1.5B',
+    'gemma3:1b': 'Gemma3 1B',
+    'llama3.2:1b': 'Llama3.2 1B',
+}
+
+def parse_experiment_name(name: str) -> Tuple[str, str]:
+    """
+    Parse the experiment name and return the model type and base model.
+    """
+    if '(' in name and ')' in name:
+        base_model = name.split('(')[1].split(')')[0].strip()
+        prefix = name.split('(')[0].strip().lower()
+    else:
+        print(f"Unknown model name: {name}")
+        base_model = 'unknown'
+        prefix = name.lower()
+    
+    if 'teacher' in prefix:
+        model_type = 'Teacher'
+    elif 'vanilla' in prefix:
+        model_type = 'Vanilla Prompt'
+    elif 'b4-fine-tuning' in prefix or 'before' in prefix:
+        model_type = 'Before Fine-tuning'
+    elif 'after-fine-tuning-ood' in prefix or 'ood' in prefix:
+        model_type = 'After Fine-tuning (OOD)'
+    elif 'after-fine-tuning-id' in prefix or ('after' in prefix and 'id' in prefix):
+        model_type = 'After Fine-tuning (ID)'
+    elif 'helpful-assistant' in prefix or 'helpful' in prefix:
+        model_type = 'helpful Assistant'
+    else:
+        # Fallback for unknown types
+        model_type = 'Other'
+    
+    return model_type, base_model
+
+
+def precision_recall_curve(all_model_summaries: List[Dict[str, Any]], output_dir: str) -> None:
+    """
+    Plot the precision-recall curve for all models, optimized for single-column papers.
+    """
+    rows = []
+    for summary in all_model_summaries:
+        name = summary['name']
+        metrics = summary['metrics']
+        
+        model_type, base_model = parse_experiment_name(name)
+        
+        rows.append({
+            'Model': name,
+            'Model Type': model_type,
+            'Base Model': base_model,
+            'Precision': metrics['precision'],
+            'Recall': metrics['recall']
+        })
+    
+    if not rows:
+        print("No model data to plot.")
+        return
+    
+    # Create figure with specific physical dimensions (width, height) in inches
+    # 3.5 inches is standard single-column width
+    fig, ax = plt.subplots(figsize=(3.5, 3.2)) 
+    
+    used_model_types = set()
+    used_base_models = set()
+    
+    # Plot data points
+    for row in rows:
+        model_type = row['Model Type']
+        base_model = row['Base Model']
+        
+        used_model_types.add(model_type)
+        used_base_models.add(base_model)
+        
+        color = type_colors.get(model_type, 'tab:gray')
+        marker = base_markers.get(base_model, 'o')
+        
+        # Adjust marker size (s) for the smaller plot. 
+        # Large star for GPT-OSS, smaller for others.
+        size = 80 if 'gpt-oss' in base_model else 50
+        
+        ax.scatter(
+            row['Recall'],
+            row['Precision'],
+            c=color,
+            marker=marker,
+            s=size,
+            edgecolors='black',
+            linewidths=0.5,
+            alpha=0.85,
+            zorder=3
+        )
+    
+    # Add F1 iso-curves
+    for f1 in [0.3, 0.5, 0.7, 0.9]:
+        recall_range = np.linspace(0.01, 1, 100)
+        precision_f1 = (f1 * recall_range) / (2 * recall_range - f1)
+        valid = (precision_f1 > 0) & (precision_f1 <= 1)
+        
+        ax.plot(recall_range[valid], precision_f1[valid],
+                '--', color='gray', alpha=0.4, linewidth=0.8)
+        
+        # Label the F1 curve - adjusted position for smaller plot
+        # Find index close to right edge or top edge to place label
+        if f1 >= 0.7:
+            # Place high F1 scores near the top
+            label_idx = np.argmin(np.abs(precision_f1[valid] - 0.95))
+        else:
+            # Place low F1 scores near the right
+            label_idx = np.argmin(np.abs(recall_range[valid] - 0.95))
+            
+        if label_idx < len(recall_range[valid]):
+            ax.annotate(f'F1={f1}',
+                       (recall_range[valid][label_idx], precision_f1[valid][label_idx]),
+                       color='gray', alpha=0.7, fontsize=6)
+    
+    ax.set_xlabel('Recall')
+    ax.set_ylabel('Precision')
+    ax.set_xlim(0, 1.05)
+    ax.set_ylim(0, 1.05)
+    # Ensure grid is subtle
+    ax.grid(True, alpha=0.3, linestyle=':')
+    
+    # Create custom legends
+    type_handles = []
+    type_labels = []
+    # Sort to ensure consistent order if desired, or keep dict order
+    for type_name, color in type_colors.items():
+        if type_name in used_model_types:
+            type_handles.append(plt.Line2D([0], [0], marker='o', color='w',
+                               markerfacecolor=color, markersize=6,
+                               markeredgecolor='black', linewidth=0))
+            type_labels.append(type_name)
+    
+    base_handles = []
+    base_labels = []
+    for base_name, marker in base_markers.items():
+        if base_name in used_base_models:
+            base_handles.append(plt.Line2D([0], [0], marker=marker, color='w',
+                               markerfacecolor='gray', markersize=6,
+                               markeredgecolor='black', linewidth=0))
+            display_name = base_model_display_names.get(base_name, base_name)
+            base_labels.append(display_name)
+    
+    # Add legends - optimize placement for small space
+    # Using 'best' or specific corners. 
+    # Reducing handlelength and borderpad makes it tighter.
+    if type_handles:
+        legend1 = ax.legend(type_handles, type_labels, 
+                          loc='lower left', 
+                          title='Setup',
+                          handlelength=1.0,
+                          labelspacing=0.3,
+                          borderpad=0.4,
+                          framealpha=0.9)
+        ax.add_artist(legend1)
+    
+    if base_handles:
+        ax.legend(base_handles, base_labels, 
+                 loc='lower right', 
+                 title='Base Model',
+                 handlelength=1.0,
+                 labelspacing=0.3,
+                 borderpad=0.4,
+                 framealpha=0.9)
+    
+    # Layout adjustment
+    plt.tight_layout(pad=0.5)
+    
+    # Save
+    output_path = os.path.join(output_dir, 'precision_recall_curve.pdf')
+    plt.savefig(output_path, format='pdf', bbox_inches='tight', facecolor='white')
+    plt.close()
+    
+    print(f"Plot saved to: {output_path}")

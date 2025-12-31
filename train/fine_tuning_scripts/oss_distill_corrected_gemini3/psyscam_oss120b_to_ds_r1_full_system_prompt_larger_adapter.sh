@@ -1,5 +1,5 @@
 export HF_HUB_CACHE="/data/huggingface_cache"
-CUDA_VISIBLE_DEVICES=1,2 llamafactory-cli train \
+CUDA_VISIBLE_DEVICES=2,3 llamafactory-cli train \
     --stage sft \
     --do_train True \
     --model_name_or_path deepseek-ai/DeepSeek-R1-Distill-Llama-8B \
@@ -42,7 +42,7 @@ CUDA_VISIBLE_DEVICES=1,2 llamafactory-cli train \
     --per_device_eval_batch_size 4 \
     --run_name deepseek-r1_8b_distilled_corrected_gemini_3_larger_adapter
 
-CUDA_VISIBLE_DEVICES=0,1 llamafactory-cli export \
+CUDA_VISIBLE_DEVICES=2,3 llamafactory-cli export \
     --model_name_or_path deepseek-ai/DeepSeek-R1-Distill-Llama-8B \
     --adapter_name_or_path llama_factory_saves/DeepSeek-R1-8B/lora/deepseek-r1_8b_distilled_corrected_gemini_3_larger_adapter \
     --template deepseekr1 \

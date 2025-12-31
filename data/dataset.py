@@ -175,7 +175,26 @@ def load_datasets(ds_name :str, with_ids: bool = False) -> List[Tuple[str, int]]
             ds = [(message, label, id) for message, label, id in zip(df["message"], df["type"], df["id"])]
         else:
             ds = [(message, label) for message, label in zip(df["message"], df["type"])]
-
+    
+    elif ds_name == "smish_x_dataset":
+        df = pd.read_csv(path)
+        df["message"] = df["SMS"].apply(clean_text_data)
+        # Transform label: legitimate -> 0, anything else -> 1
+        df["label"] = df["label"].apply(lambda x: 0 if x == "legitimate" else 1)
+        
+        if with_ids:
+            ds = [(message, label, id) for message, label, id in zip(df["message"], df["label"], df["id"])]
+        else:
+            ds = [(message, label) for message, label in zip(df["message"], df["label"])]
+    elif ds_name == "paladin":
+        df = read_jsonl(path)
+        df["message"] = df["message"].apply(clean_text_data)
+        ds = [(message, label) for message, label in zip(df["message"], df["scam"])]
+        if with_ids:
+            ds = [(message, label, id) for message, label, id in zip(df["message"], df["scam"], df["id"])]
+        else:
+            ds = [(message, label) for message, label in zip(df["message"], df["scam"])]
+    
     if ds is None:
         raise ValueError(f"Dataset {ds_name} is not loaded correctly")
     # remove entry with empty message

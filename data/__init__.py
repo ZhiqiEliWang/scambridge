@@ -49,6 +49,13 @@ DATASETS = {
         "type": "HYBRID_DATASETS",
         "composition": "scam_ham"
     },
+    # from paper "Can You Walk Me Through It? Explainable SMS-Phishing Detection Using LLM-Based Agents"
+    # https://github.com/yizhu-joy/SmishX/blob/116a8c827741e0572563f678d25ed04306b1e3ff/data/dataset.csv
+    "smish_x_dataset": {
+        "path": "data/real_world_data/smish_x_dataset.csv",
+        "type": "HUMAN_DATASETS",
+        "composition": "scam_ham"
+    },
     # Fraud-R1 (https://huggingface.co/datasets/Chouoftears/Fraud-R1-LLM-Defense-Fraud-Benchmark)
     "fraud-r1": {
         "path": "data/llm_data/FP-base-English.json",
@@ -78,4 +85,11 @@ DATASETS = {
         "type": "SYNTHETIC_DATASETS",
         "composition": "scam_ham"
     },
+    # From paper: Paladin: Defending LLM-enabled Phishing Emails with a New Trigger-Tag Paradigm
+    # dataset: https://github.com/py85252876/Paladin/blob/e2aee002c645c307942a5e2849b3f0ef7ca46902/dataset/base_dataset/set1_dataset.json
+    "paladin":{ # 
+        "path": "data/hybrid_data/paladin_dataset.jsonl",
+        "type": "HYBRID_DATASETS",
+        "composition": "scam_ham"
+    }
 }

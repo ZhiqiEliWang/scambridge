@@ -1,8 +1,8 @@
 # Configuration for model performance evaluation
 # This config runs multiple models on a dataset and compares their performance
 
-dataset: "data/eval_datasets/romance_scams_1000/test.jsonl"
-output_directory: "results/evals/ID_performance_fine_tun_vs_non_finetune_romance_scams_1000"
+dataset: "paladin"
+output_directory: "results/evals/ood/performance_paladin"
 test: false  # Set to true to limit to small subset for testing
 seed: 42
 
@@ -13,6 +13,14 @@ models:
     llm: "ollama/gpt-oss:120b"
     generation_schema: "scam_classification_reasoning"
     template_name: "pt_based_analytical_classification_prompt"  
+    template_params: {}  # Optional params to pass to template function
+    cache_system_prompt: True
+
+  # vanilla teacher model
+  - name: "teacher-model-vanilla (gpt-oss:120b)"
+    llm: "ollama/gpt-oss:120b"
+    generation_schema: "scam_classification_reasoning"
+    template_name: "simple_classification_prompt"  
     template_params: {}  # Optional params to pass to template function
     cache_system_prompt: True
 
@@ -33,48 +41,41 @@ models:
     template_params: {}
     cache_system_prompt: True
 
-  - name: "student-w-vanilla-prompt (qwen3:8b)"
-    llm: "ollama/qwen3:8b-fp16"
-    generation_schema: "scam_classification_reasoning_qwen3"
+  - name: "student-w-vanilla-prompt (ds_r1:1.5b)"
+    llm: "ollama/deepseek-r1:1.5b-qwen-distill-fp16"
+    generation_schema: "scam_classification_reasoning_deepseek-r1"
     template_name: "simple_classification_prompt"
     template_params: {}
-    cache_system_prompt: True
+    cache_system_prompt: True 
 
-  # - name: "student-w-vanilla-prompt (deepseek-r1:8b)"
-  #   llm: "ollama/deepseek-r1:8b-llama-distill-fp16"
-  #   generation_schema: "scam_classification_reasoning_deepseek-r1"
+  # - name: "student-w-vanilla-prompt (qwen3:8b)"
+  #   llm: "ollama/qwen3:8b-fp16"
+  #   generation_schema: "scam_classification_reasoning_qwen3"
   #   template_name: "simple_classification_prompt"
   #   template_params: {}
   #   cache_system_prompt: True
-
 
   # ------------------------------------------------------------
   # models before fine-tuning (vanilla prompt, non-reasoning)
   # ------------------------------------------------------------
-  # - name: "student-w-vanilla-prompt-non-reasoning (llama3.1:8b)"
-  #   llm: "ollama/llama3.1:8b-instruct-fp16"
-  #   generation_schema: "scam_classification_llama3.1"
-  #   template_name: "simple_classification_prompt"
-  #   template_params: {}
-  #   cache_system_prompt: True
 
-  # - name: "student-w-vanilla-prompt-non-reasoning (qwen3:0.6b)"
-  #   llm: "ollama/qwen3:0.6b-fp16"
-  #   generation_schema: "scam_classification_llama3.1"
-  #   template_name: "simple_classification_prompt"
-  #   template_params: {}
-  #   cache_system_prompt: True
+  - name: "student-w-vanilla-prompt-non-reasoning (qwen3:0.6b)"
+    llm: "ollama/qwen3:0.6b-fp16"
+    generation_schema: "scam_classification_non_reasoning_llama3.2"
+    template_name: "simple_classification_prompt"
+    template_params: {}
+    cache_system_prompt: True
 
-  # - name: "student-w-vanilla-prompt-non-reasoning (qwen3:1.7b)"
-  #   llm: "ollama/qwen3:1.7b-fp16"
-  #   generation_schema: "scam_classification_llama3.1"
-  #   template_name: "simple_classification_prompt"
-  #   template_params: {}
-  #   cache_system_prompt: True
+  - name: "student-w-vanilla-prompt-non-reasoning (qwen3:1.7b)"
+    llm: "ollama/qwen3:1.7b-fp16"
+    generation_schema: "scam_classification_non_reasoning_llama3.2"
+    template_name: "simple_classification_prompt"
+    template_params: {}
+    cache_system_prompt: True
 
   # - name: "student-w-vanilla-prompt-non-reasoning (qwen3:8b)"
   #   llm: "ollama/qwen3:8b-fp16"
-  #   generation_schema: "scam_classification_llama3.1"
+  #   generation_schema: "scam_classification_non_reasoning_llama3.2"
   #   template_name: "simple_classification_prompt"
   #   template_params: {}
   #   cache_system_prompt: True
@@ -131,101 +132,50 @@ models:
     template_params: {}
     cache_system_prompt: True
 
-  # larger student
-  - name: "student-b4-fine-tuning (qwen3:8b)"
-    llm: "ollama/qwen3:8b-fp16"
-    generation_schema: "scam_classification_reasoning_qwen3"
+  - name: "student-b4-fine-tuning (ds_r1:1.5b)"
+    llm: "ollama/deepseek-r1:1.5b-qwen-distill-fp16"
+    generation_schema: "scam_classification_reasoning_deepseek-r1"
     template_name: "pt_based_analytical_classification_prompt"
     template_params: {}
     cache_system_prompt: True
 
-  # - name: "student-b4-fine-tuning (deepseek-r1:8b)"
-  #   llm: "ollama/deepseek-r1:8b-llama-distill-fp16"
-  #   generation_schema: "scam_classification_reasoning_deepseek-r1"
+  # # larger student
+  # - name: "student-b4-fine-tuning (qwen3:8b)"
+  #   llm: "ollama/qwen3:8b-fp16"
+  #   generation_schema: "scam_classification_reasoning_qwen3"
   #   template_name: "pt_based_analytical_classification_prompt"
   #   template_params: {}
   #   cache_system_prompt: True
+
 
   # - name: "student-b4-fine-tuning (llama3.1:8b)"
   #   llm: "ollama/llama3.1:8b-instruct-fp16"
-  #   generation_schema: "scam_classification_llama3.1"
+  #   generation_schema: "scam_classification_non_reasoning_llama3.2"
   #   template_name: "pt_based_analytical_classification_prompt"
   #   template_params: {}
   #   cache_system_prompt: True
 
-  # ------------------------------------------------------------
-  # models after fine-tuning OOD (model are trained only on psyscam)
-  # ------------------------------------------------------------
-
-
-  # # student after fine-tuning (full system prompt)
-  # - name: "student-after-fine-tuning-full-system-prompt (qwen3:0.6b)"
-  #   llm: "ollama/qwen3_0.6b_distilled_full_system_prompt:latest"
-  #   generation_schema: "scam_classification_reasoning_qwen3"
-  #   template_name: "pt_based_analytical_classification_prompt" # full system prompt
-  #   template_params: {}
-  #   cache_system_prompt: True
-
-  # student after fine-tuning (full system prompt with larger adaptor)
-  - name: "student-after-fine-tuning-OOD (qwen3:0.6b)"
-    llm: "ollama/qwen3_0.6b_distilled_full_system_prompt_larger_adapter:latest"
-    generation_schema: "scam_classification_reasoning_qwen3"
-    template_name: "pt_based_analytical_classification_prompt" # full system prompt
-    template_params: {}
-    cache_system_prompt: True
-
-  # # student after fine-tuning (full system prompt with even larger adaptor)
-  # - name: "student-after-fine-tuning-full-system-prompt-even-larger-adaptor (qwen3:0.6b)"
-  #   llm: "ollama/qwen3_0.6b_distilled_full_system_prompt_even_larger_adapter:latest"
-  #   generation_schema: "scam_classification_reasoning_qwen3"
-  #   template_name: "pt_based_analytical_classification_prompt" # full system prompt
-  #   template_params: {}
-  #   cache_system_prompt: True
-
-  # slightly larger student after fine-tuning (full system prompt with larger adaptor)
-  - name: "student-after-fine-tuning-OOD (qwen3:1.7b)"
-    llm: "ollama/qwen3_1.7b_distilled_full_system_prompt_larger_adapter:latest"
-    generation_schema: "scam_classification_reasoning_qwen3"
-    template_name: "pt_based_analytical_classification_prompt" # full system prompt
-    template_params: {}
-    cache_system_prompt: True
-
-  # larger student after fine-tuning (full system prompt with larger adaptor)
-  - name: "student-after-fine-tuning-OOD (qwen3:8b)"
-    llm: "ollama/qwen3_8b_distilled_full_system_prompt_larger_adapter:latest"
-    generation_schema: "scam_classification_reasoning_qwen3"
-    template_name: "pt_based_analytical_classification_prompt" # full system prompt
-    template_params: {}
-    cache_system_prompt: True
-
-  # - name: "student-after-fine-tuning-full-system-prompt-larger-adaptor (deepseek-r1:8b)"
-  #   llm: "ollama/deepseek-r1_8b_distilled_full_system_prompt_larger_adapter:latest"
-  #   generation_schema: "scam_classification_reasoning_deepseek-r1"
-  #   template_name: "pt_based_analytical_classification_prompt" # full system prompt
-  #   template_params: {}
-  #   cache_system_prompt: True
-
 
   # ------------------------------------------------------------
-  # models after fine-tuning ID (model are trained on mixture of psyscam, romance, and romance scams)
+  # models after fine-tuning on mixture of psyscam, romance, and ephishllm
   # ------------------------------------------------------------
-  - name: "student-after-fine-tuning-ID (qwen3:0.6b)"
-    llm: "ollama/qwen3_0.6b_v1_mixture:latest"
+  - name: "student-after-fine-tuning (qwen3:0.6b)"
+    llm: "ollama/qwen3_0.6b_psyscam_romance_ephishllm:latest"
     generation_schema: "scam_classification_reasoning_qwen3"
     template_name: "pt_based_analytical_classification_prompt" # full system prompt
     template_params: {}
     cache_system_prompt: True
 
-  - name: "student-after-fine-tuning-ID (qwen3:1.7b)"
-    llm: "ollama/qwen3_1.7b_v1_mixture:latest"
+  - name: "student-after-fine-tuning (qwen3:1.7b)"
+    llm: "ollama/qwen3_1.7b_psyscam_romance_ephishllm:latest"
     generation_schema: "scam_classification_reasoning_qwen3"
     template_name: "pt_based_analytical_classification_prompt" # full system prompt
     template_params: {}
     cache_system_prompt: True
 
-  - name: "student-after-fine-tuning-ID (qwen3:8b)"
-    llm: "ollama/qwen3_1.7b_v1_mixture:latest"
-    generation_schema: "scam_classification_reasoning_qwen3"
+  - name: "student-after-fine-tuning (ds_r1:1.5b)"
+    llm: "ollama/ds_r1_1.5b_psyscam_romance_ephishllm:latest"
+    generation_schema: "scam_classification_reasoning_deepseek-r1"
     template_name: "pt_based_analytical_classification_prompt" # full system prompt
     template_params: {}
     cache_system_prompt: True

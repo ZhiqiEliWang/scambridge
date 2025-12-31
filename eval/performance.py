@@ -68,6 +68,7 @@ from llm_query.utils import mkdir_p
 from llm_query.response_handlers import handle_response_with_pydantic
 from data.dataset import load_datasets
 from eval.evaluation_prompt_templates import get_template
+from eval.visualizations import precision_recall_curve
 
 
 def get_model_output_filename(model_name: str) -> str:
@@ -265,7 +266,11 @@ def run_model_inference(
                 response_schema=response_schema,
                 cache_system_prompt=model_cfg.get("cache_system_prompt", False)
             )
-            
+
+            if response is None:
+                has_error = True
+                break # empty response, skip (likely triggered a safety filter)
+
             # Parse response
             json_response = handle_response_with_pydantic(response_schema, response.content)
             
@@ -399,8 +404,8 @@ def main(cfg: DictConfig):
                 print(f"Test mode: Limited to {len(dataset)} samples")
 
             # Limit dataset size
-            if cfg.ds_size is not None:
-                if cfg.ds_scam_ham_ratio is not None:
+            if getattr(cfg, "ds_size", None) is not None:
+                if getattr(cfg, "ds_scam_ham_ratio", None) is not None:
                     scam_size = int(cfg.ds_size * cfg.ds_scam_ham_ratio)
                     ham_size = cfg.ds_size - scam_size
                     
@@ -557,7 +562,8 @@ def main(cfg: DictConfig):
     print(f"\nIndividual model outputs saved as JSONL files in: {cfg.output_directory}")
     print(f"Aggregate comparison saved to: {os.path.join(cfg.output_directory, 'performance_comparison.json')}")
 
-
+    if cfg.get("precision_recall_curve", False):
+        precision_recall_curve(all_model_summaries, cfg.output_directory)
 if __name__ == "__main__":
     main()
 

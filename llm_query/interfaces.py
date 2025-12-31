@@ -2,100 +2,21 @@ import litellm
 from litellm import completion, get_supported_openai_params
 import ollama
 from openai import OpenAI
+from vllm import LLM, SamplingParams
+from vllm.sampling_params import StructuredOutputsParams
+from vllm.lora.request import LoRARequest
 import os
+import re
 import datetime
 from dataclasses import dataclass
+from llm_query.generation_schemas import generation_schemas
+import warnings
 
 # Suppress LiteLLM verbose logging
 os.environ["LITELLM_LOG"] = "ERROR"
 
-from config.keys import gemini_key, openai_key
+from config.keys import gemini_key, openai_key, openrouter_key
 
-
-
-generation_schemas = {
-    "deterministic": {
-        "temperature": 0,
-        "top_p": 1,
-        "max_tokens": 4096,
-        "n": 1,
-        "reasoning_effort" : "low",
-    },
-    "diverse": {
-        "temperature": 0.7,
-        "top_p": 0.9,
-        "max_tokens": 4096,
-        "n": 1,
-        "reasoning_effort" : "low",
-    },
-    "scam_classification_reasoning": {
-        "temperature": 0.9,
-        "top_p": 0.9,
-        "max_tokens": 4096,
-        "reasoning_effort" : "true",
-    },
-    
-    "scam_classification_reasoning_gemini_3_pro": {
-        "temperature": 1,
-        "reasoning_effort": "low"
-    },
-
-    "scam_classification_reasoning_gpt_5.1": {
-        "reasoning": {"effort": "medium"},
-    },
-        "scam_classification_gpt_5.1": {
-        "reasoning": {"effort": "none"},
-    },
-
-    "scam_classification_reasoning_qwen3": {
-        "temperature": 0.6,
-        "top_p": 0.95,
-        "top_k": 20,
-        "max_tokens": 4096,
-        "reasoning_effort" : "true",
-    },
-    "scam_classification_reasoning_deepseek-r1": {
-        "temperature": 0.6,
-        "top_p": 0.95,
-        "max_tokens": 4096,
-        "reasoning_effort" : "true",
-    },
-    "scam_classification": {
-        "temperature": 0.9,
-        "top_p": 0.9,
-        "max_tokens": 4096,
-        "thinking": {"type": "disabled"},
-    },
-    
-    "scam_cleaning": {
-        "temperature": 0.7,
-        "top_p": 0.9,
-        "max_tokens": 4096,
-        "n": 1,
-        "thinking": {"type": "enabled", "budget_tokens": -1}
-    },
-    "reasoning_correction_reasoning_gemini_3": {
-        "temperature": 1,
-        "reasoning_effort": "high"
-    },
-    "reasoning_correction_reasoning_gemini_2.5_pro": {
-        "temperature": 1,
-        "thinking": {"type": "enabled", "budget_tokens": -1}
-    },
-    "scam_classification_llama3.1": {
-        "temperature": 0.6,
-        "top_p": 0.95,
-        "max_tokens": 4096,
-        "reasoning_effort" : "false", # no reasoning for llama3.1
-    },
-    # only applicable for our fine-tuned llama3.1 model (with reasoning traces)
-    "scam_classification_reasoning_llama3.1": {
-        "temperature": 0.6,
-        "top_p": 0.95,
-        "max_tokens": 4096,
-        "reasoning_effort" : "true",
-    },
-}
 
 @dataclass
 class LLM_Response:
@@ -111,6 +32,7 @@ def query_gemini(user_prompt, system_prompt, model, generation_schema, response_
         cache_system_prompt = False # gemini-x-pro only cache long system prompts
     elif "flash" in model and len(system_prompt) < 4000:
         cache_system_prompt = False # gemini-x-flash only cache long system prompts
+    # litellm.set_verbose = True # for debugging
     if cache_system_prompt:
         response = completion(
         model=model,
@@ -137,8 +59,14 @@ def query_gemini(user_prompt, system_prompt, model, generation_schema, response_
         response_format={"type": "json_object", "response_schema": response_schema.model_json_schema()},
         **generation_schemas[generation_schema]
     )
-    
-    return LLM_Response(content=response.choices[0].message.content, thinking=response.choices[0].message.reasoning_content)
+    if generation_schemas[generation_schema].get("reasoning_effort", None) != "disable":
+        thinking = response.choices[0].message.reasoning_content
+    else:
+        thinking = None
+    if response.choices[0].message.content is None:
+        print("empty response, here's the full response:\n", response)
+        return None
+    return LLM_Response(content=response.choices[0].message.content, thinking=thinking)
 
 def query_openai(client, user_prompt, system_prompt, model, generation_schema, response_schema):
     response = client.responses.create(
@@ -160,7 +88,7 @@ def query_openai(client, user_prompt, system_prompt, model, generation_schema, r
 
 
 def query_ollama(user_prompt, system_prompt, model, generation_schema, response_schema):
-    model_keyword_supported = ["oss", "r1", "qwen3", "ministral", "llama3.1"]
+    model_keyword_supported = ["oss", "r1", "qwen3", "ministral", "llama3", "gemma3"]
     if not any(keyword in model.lower() for keyword in model_keyword_supported):
         raise NotImplementedError(f"Model {model} not supported")
     options = {
@@ -188,7 +116,52 @@ def query_ollama(user_prompt, system_prompt, model, generation_schema, response_
         options=options
     )
     return LLM_Response(content=response.message.content, thinking=response.message.thinking)
+
+
+def query_vllm(llm, user_prompt, system_prompt, generation_schema, response_schema, lora_request=None, chat_template=None):
+    messages = [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": user_prompt}
+    ]
+    if "reasoning" in generation_schema and not "non_reasoning" in generation_schema:
+        warnings.warn(f"vllm only supports native reasoning. The parsing for reasoning traces should be handled by chat template.")
+
     
+    sampling_params = SamplingParams(
+        temperature=generation_schemas[generation_schema].get("temperature", 0.7),
+        top_p=generation_schemas[generation_schema].get("top_p", 0.9),
+        max_tokens=generation_schemas[generation_schema].get("max_tokens", 4096),
+        structured_outputs=StructuredOutputsParams(json=response_schema.model_json_schema())
+    )
+    
+    if lora_request is not None:
+        outputs = llm.chat(messages=[messages], 
+        sampling_params=sampling_params, 
+        lora_request=lora_request, 
+        use_tqdm=False, 
+        chat_template=chat_template,
+        chat_template_content_format="string")
+    else:
+        outputs = llm.chat(messages=[messages], 
+        sampling_params=sampling_params, 
+        use_tqdm=False, 
+        chat_template=chat_template,
+        chat_template_content_format="string")
+    
+    raw_output = outputs[0].outputs[0].text
+
+    
+    # Parse thinking tags if present (e.g., <think>...</think>)
+    thinking = None
+    content = raw_output
+    if "<think>" in raw_output and "</think>" in raw_output:
+        think_match = re.search(r"<think>(.*?)</think>", raw_output, re.DOTALL)
+        if think_match:
+            thinking = think_match.group(1).strip()
+            content = re.sub(r"<think>.*?</think>", "", raw_output, flags=re.DOTALL).strip()
+    
+    return LLM_Response(content=content, thinking=thinking)
+
 
 class LLM_Interface:
     def __init__(self, model, generation_schema, api_base: str = None):
@@ -197,8 +170,38 @@ class LLM_Interface:
         self.model = model
         self.generation_schema = generation_schema
         self.api_base = api_base
+        self.vllm_model = None
+        self.lora_request = None
+        self.chat_template = None
         if model.startswith("openai/"):
             self.client = OpenAI(api_key=openai_key)
+        elif model.startswith("openrouter/"):
+            self.client = OpenAI(api_key=openrouter_key, base_url="https://openrouter.ai/api/v1")
+        elif model.startswith("vllm/"):
+            # set huggingface cache directory
+            os.environ["HF_HOME"] = "/data/huggingface_cache"
+            os.environ["VLLM_CACHE_ROOT"] = "/data/huggingface_cache"
+            model_spec = model.replace("vllm/", "")
+            # Format: "base_model" or "base_model::lora_adapter_path"
+            if "::" in model_spec:
+                base_model, lora_path = model_spec.split("::", 1)
+                self.vllm_model = LLM(
+                    model=base_model,
+                    enable_lora=True,
+                    enable_prefix_caching=True,
+                    tokenizer=lora_path
+                )
+                self.lora_request = LoRARequest("adapter", 1, lora_path)
+                # Load chat template from LoRA adapter directory
+                chat_template_path = os.path.join(lora_path, "chat_template.jinja")
+                with open(chat_template_path, "r") as f:
+                    self.chat_template = f.read()
+            else:
+                self.vllm_model = LLM(model=model_spec, enable_prefix_caching=True)
+
+    def __del__(self):
+        if hasattr(self, 'vllm_model') and self.vllm_model is not None:
+            del self.vllm_model
 
     def get_metadata(self):
         # model name
@@ -207,6 +210,10 @@ class LLM_Interface:
         elif "ollama" in self.model.lower():
             model_full_name = self.model
         elif "openai" in self.model.lower():
+            model_full_name = self.model
+        elif "vllm" in self.model.lower():
+            model_full_name = self.model
+        elif "openrouter" in self.model.lower():
             model_full_name = self.model
         else:
             raise NotImplementedError("LLM model not supported")
@@ -268,6 +275,22 @@ class LLM_Interface:
                                 model, 
                                 generation_schema=self.generation_schema, 
                                 response_schema=response_schema)
+        elif "vllm" in self.model.lower():
+            return query_vllm(self.vllm_model,
+                              user_prompt,
+                              system_prompt,
+                              generation_schema=self.generation_schema,
+                              response_schema=response_schema,
+                              lora_request=self.lora_request,
+                              chat_template=self.chat_template)
+        elif "openrouter" in self.model.lower():
+            model = self.model.replace("openrouter/", "")
+            return query_openai(self.client,
+                                user_prompt,
+                                system_prompt,
+                                model,
+                                generation_schema=self.generation_schema,
+                                response_schema=response_schema)
         else:
             raise NotImplementedError("LLM model not supported")
 
@@ -288,6 +311,14 @@ class LLM_Interface:
                                 model, 
                                 generation_schema=self.generation_schema, 
                                 response_schema=response_schema)
+        elif "vllm" in self.model.lower():
+            return query_vllm(self.vllm_model,
+                              user_prompt,
+                              system_prompt,
+                              generation_schema=self.generation_schema,
+                              response_schema=response_schema,
+                              lora_request=self.lora_request,
+                              chat_template=self.chat_template)
         else:
             raise NotImplementedError("LLM model not supported")
 
@@ -307,6 +338,14 @@ class LLM_Interface:
                                 model, 
                                 generation_schema=self.generation_schema, 
                                 response_schema=response_schema)
+        elif "vllm" in self.model.lower():
+            return query_vllm(self.vllm_model,
+                              user_prompt,
+                              system_prompt,
+                              generation_schema=self.generation_schema,
+                              response_schema=response_schema,
+                              lora_request=self.lora_request,
+                              chat_template=self.chat_template)
         else:
             raise NotImplementedError("LLM model not supported")
 
