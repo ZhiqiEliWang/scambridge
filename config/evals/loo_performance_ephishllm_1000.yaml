@@ -148,10 +148,57 @@ models:
   #   cache_system_prompt: True
 
   # ------------------------------------------------------------
+  # models after vanilla fine-tuning (ID)
+  # ------------------------------------------------------------
+  - name: "student-after-vanilla-fine-tuning-ID (qwen3:0.6b)"
+    llm: "ollama/qwen3_0.6b_vanilla_psyscam_vanilla_romance_vanilla_ephishllm:latest"
+    generation_schema: "scam_classification_reasoning_qwen3"
+    template_name: "simple_classification_prompt" # full system prompt
+    template_params: {}
+    cache_system_prompt: True
+
+  - name: "student-after-vanilla-fine-tuning-ID (qwen3:1.7b)"
+    llm: "ollama/qwen3_1.7b_vanilla_psyscam_vanilla_romance_vanilla_ephishllm:latest"
+    generation_schema: "scam_classification_reasoning_qwen3"
+    template_name: "simple_classification_prompt" # full system prompt
+    template_params: {}
+    cache_system_prompt: True
+
+  - name: "student-after-vanilla-fine-tuning-ID (ds_r1:1.5b)"
+    llm: "ollama/ds_r1_1.5b_vanilla_psyscam_vanilla_romance_vanilla_ephishllm:latest"
+    generation_schema: "scam_classification_reasoning_deepseek-r1"
+    template_name: "simple_classification_prompt"
+    template_params: {}
+    cache_system_prompt: True
+
+  # ------------------------------------------------------------
+  # models after vanilla fine-tuning (OOD)
+  # ------------------------------------------------------------
+  - name: "student-after-vanilla-fine-tuning-OOD (qwen3:0.6b)"
+    llm: "ollama/qwen3_0.6b_vanilla_psyscam_vanilla_romance:latest"
+    generation_schema: "scam_classification_reasoning_qwen3"
+    template_name: "simple_classification_prompt" # full system prompt
+    template_params: {}
+    cache_system_prompt: True
+
+  - name: "student-after-vanilla-fine-tuning-OOD (qwen3:1.7b)"
+    llm: "ollama/qwen3_1.7b_vanilla_psyscam_vanilla_romance:latest"
+    generation_schema: "scam_classification_reasoning_qwen3"
+    template_name: "simple_classification_prompt" # full system prompt
+    template_params: {}
+    cache_system_prompt: True
+
+  - name: "student-after-vanilla-fine-tuning-OOD (ds_r1:1.5b)"
+    llm: "ollama/ds_r1_1.5b_vanilla_psyscam_vanilla_romance:latest"
+    generation_schema: "scam_classification_reasoning_deepseek-r1"
+    template_name: "simple_classification_prompt"
+    template_params: {}
+    cache_system_prompt: True
+
+
+  # ------------------------------------------------------------
   # models after fine-tuning OOD (model are trained only on the other datasets)
   # ------------------------------------------------------------
-
-
 
   # student after fine-tuning (full system prompt with larger adaptor)
   - name: "student-after-fine-tuning-OOD (qwen3:0.6b)"

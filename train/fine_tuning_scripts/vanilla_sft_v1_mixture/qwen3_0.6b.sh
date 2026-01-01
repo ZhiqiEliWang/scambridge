@@ -1,7 +1,7 @@
 #!/bin/bash
 
-# Usage: ./ministral3.sh dataset1,dataset2,dataset3
-# Example: ./ministral3.sh v1_mixture_psyscam,v1_mixture_romance,v1_mixture_ephishllm
+# Usage: ./qwen3_0.6b_cli.sh dataset1,dataset2,dataset3
+# Example: ./qwen3_0.6b_cli.sh v1_mixture_psyscam,v1_mixture_romance,v1_mixture_ephishllm
 
 if [ -z "$1" ]; then
     echo "Usage: $0 <dataset_names>"
@@ -13,7 +13,7 @@ DATASETS="$1"
 
 # Create a name suffix from datasets (replace commas with underscores, remove v1_mixture_ prefix for brevity)
 NAME_SUFFIX=$(echo "$DATASETS" | sed 's/v1_mixture_//g' | sed 's/,/_/g')
-MODEL_NAME="ministral3_${NAME_SUFFIX}"
+MODEL_NAME="qwen3_0.6b_${NAME_SUFFIX}"
 
 echo "Training with datasets: $DATASETS"
 echo "Model name: $MODEL_NAME"
@@ -22,12 +22,12 @@ export HF_HUB_CACHE="/data/huggingface_cache"
 CUDA_VISIBLE_DEVICES=2,3 llamafactory-cli train \
     --stage sft \
     --do_train True \
-    --model_name_or_path mistralai/Ministral-3-3B-Instruct-2512 \
+    --model_name_or_path Qwen/Qwen3-0.6B \
     --preprocessing_num_workers 16 \
     --finetuning_type lora \
-    --template ministral3 \
+    --template qwen3 \
     --flash_attn auto \
-    --dataset_dir /home/eliwang/scam-detect/data/fine_tuning_data/distillation_sft_mixture_v1/ \
+    --dataset_dir /home/eliwang/scam-detect/data/fine_tuning_data/vanilla_sft_mixture_v1/ \
     --dataset "$DATASETS" \
     --cutoff_len 8192 \
     --learning_rate 2e-4 \
@@ -41,8 +41,9 @@ CUDA_VISIBLE_DEVICES=2,3 llamafactory-cli train \
     --save_steps 100 \
     --warmup_ratio 0.03 \
     --packing False \
+    --enable_thinking True \
     --report_to wandb \
-    --output_dir "llama_factory_saves/Ministral-3-3B-Instruct-2512/lora/${MODEL_NAME}" \
+    --output_dir "llama_factory_saves/Qwen3-0.6B-Thinking/lora/${MODEL_NAME}" \
     --bf16 True \
     --plot_loss True \
     --trust_remote_code True \
@@ -61,9 +62,9 @@ CUDA_VISIBLE_DEVICES=2,3 llamafactory-cli train \
     --run_name "$MODEL_NAME"
 
 CUDA_VISIBLE_DEVICES=2,3 llamafactory-cli export \
-    --model_name_or_path mistralai/Ministral-3-3B-Instruct-2512 \
-    --adapter_name_or_path "llama_factory_saves/Ministral-3-3B-Instruct-2512/lora/${MODEL_NAME}" \
-    --template ministral3 \
+    --model_name_or_path Qwen/Qwen3-0.6B \
+    --adapter_name_or_path "llama_factory_saves/Qwen3-0.6B-Thinking/lora/${MODEL_NAME}" \
+    --template qwen3 \
     --export_dir "/data/ollama_ft_models/${MODEL_NAME}" \
     --export_size 1 \
     --export_device cpu \
@@ -78,10 +79,10 @@ python llama.cpp/convert_hf_to_gguf.py \
     "/data/ollama_ft_models/${MODEL_NAME}"
 
 # remove the saved model (only keep the gguf file)
-rm -rf llama_factory_saves/Ministral-3-3B-Instruct-2512
+rm -rf llama_factory_saves/Qwen3-0.6B-Thinking
 
 # write the Modelfile
-cp train/fine_tuning_scripts/ministral3_Modelfile_full_system_prompt "/data/ollama_ft_models/${MODEL_NAME}/gguf/Modelfile"
+cp train/fine_tuning_scripts/qwen3_Modelfile_full_system_prompt "/data/ollama_ft_models/${MODEL_NAME}/gguf/Modelfile"
 
 # load to ollama
 cd "/data/ollama_ft_models/${MODEL_NAME}/gguf"

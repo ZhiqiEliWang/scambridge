@@ -50,12 +50,6 @@ models:
     template_params: {} 
     cache_system_prompt: True
 
-  - name: "gpt-5-mini-no-reasoning-pt"
-    llm: "openai/gpt-5-mini"
-    generation_schema: "scam_classification_gpt_5.1"
-    template_name: "pt_based_analytical_classification_prompt" # full system prompt
-    template_params: {} 
-    cache_system_prompt: True
 
   - name: "gpt-5-mini-reasoning"
     llm: "openai/gpt-5-mini"
@@ -64,12 +58,6 @@ models:
     template_params: {} 
     cache_system_prompt: True
 
-  - name: "gpt-5-mini-no-reasoning"
-    llm: "openai/gpt-5-mini"
-    generation_schema: "scam_classification_gpt_5.1"
-    template_name: "simple_classification_prompt" # full system prompt
-    template_params: {} 
-    cache_system_prompt: True
 
   # ------------------------------------------------------------
   # Gemini-2.5-Flash models
