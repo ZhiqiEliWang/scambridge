@@ -87,3 +87,20 @@ models:
     template_name: "simple_classification_prompt"
     template_params: {}
     cache_system_prompt: True
+
+  # ------------------------------------------------------------
+  # Gemini-3-Pro models
+  # ------------------------------------------------------------
+  - name: "gemini-2.5-pro-reasoning-pt"
+    llm: "gemini/gemini-2.5-pro"
+    generation_schema: "scam_classification_reasoning_gemini_2.5"
+    template_name: "pt_based_analytical_classification_prompt" # full system prompt
+    template_params: {}
+    cache_system_prompt: True
+
+  - name: "gemini-2.5-pro-reasoning"
+    llm: "gemini/gemini-2.5-pro"
+    generation_schema: "scam_classification_reasoning_gemini_2.5"
+    template_name: "simple_classification_prompt" # full system prompt
+    template_params: {}
+    cache_system_prompt: True

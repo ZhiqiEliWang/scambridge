@@ -260,7 +260,7 @@ def run_model_inference(
         has_error = False
         response = None
         for attempt in range(5):
-            response = llm_interface.llm_scam_classification(
+            response = llm_interface.query(
                 user_prompt=user_prompt,
                 system_prompt=system_prompt,
                 response_schema=response_schema,

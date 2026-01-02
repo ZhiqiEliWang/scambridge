@@ -32,7 +32,7 @@ generation_schemas = {
     "scam_classification_reasoning_gpt_5.1": {
         "reasoning": {"effort": "medium"},
     },
-        "scam_classification_gpt_5.1": {
+    "scam_classification_gpt_5.1": {
         "reasoning": {"effort": "none"},
     },
 
@@ -96,5 +96,8 @@ generation_schemas = {
         "top_p": 0.95,
         "max_tokens": 4096,
         "reasoning_effort" : "false",
+    },
+    "gpt_5.1_no_reasoning": {
+        "reasoning": {"effort": "none"},
     },
 }

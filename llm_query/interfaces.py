@@ -228,27 +228,7 @@ class LLM_Interface:
             "timestamp": datetime.datetime.now().isoformat()
         }
 
-    def llm_marking(self, prompt, markers=None):
-        if "gemini/" in self.model.lower():
-            return query_gemini(prompt, 
-                                "",
-                                self.model, 
-                                generation_schema=self.generation_schema,
-                                cache_system_prompt=False)
-        else:
-            raise NotImplementedError("LLM model not supported")
-
-    def llm_synthesize_data(self, prompt):
-        if "gemini/" in self.model.lower():
-            return query_gemini(prompt, 
-                                "",
-                                self.model, 
-                                generation_schema=self.generation_schema,
-                                cache_system_prompt=False)
-        else:
-            raise NotImplementedError("LLM model not supported")
-
-    def llm_scam_classification(self, user_prompt, system_prompt, response_schema, cache_system_prompt: bool, reasoning_effort=None):
+    def query(self, user_prompt, system_prompt, response_schema, cache_system_prompt: bool):
         litellm.enable_json_schema_validation=True
         if "gemini/" in self.model.lower():
             return query_gemini(user_prompt, 
@@ -294,61 +274,6 @@ class LLM_Interface:
         else:
             raise NotImplementedError("LLM model not supported")
 
-    def llm_scam_cleaning(self, user_prompt, system_prompt, response_schema, cache_system_prompt: bool, reasoning_effort=None):
-        litellm.enable_json_schema_validation=True
-        if "gemini/" in self.model.lower():
-            return query_gemini(user_prompt, 
-                                system_prompt, 
-                                self.model, 
-                                generation_schema=self.generation_schema, 
-                                cache_system_prompt=cache_system_prompt,
-                                response_schema=response_schema)
-
-        elif "ollama" in self.model.lower():
-            model = self.model.replace("ollama/", "")
-            return query_ollama(user_prompt, 
-                                system_prompt, 
-                                model, 
-                                generation_schema=self.generation_schema, 
-                                response_schema=response_schema)
-        elif "vllm" in self.model.lower():
-            return query_vllm(self.vllm_model,
-                              user_prompt,
-                              system_prompt,
-                              generation_schema=self.generation_schema,
-                              response_schema=response_schema,
-                              lora_request=self.lora_request,
-                              chat_template=self.chat_template)
-        else:
-            raise NotImplementedError("LLM model not supported")
-
-    def llm_reasoning_correction(self, user_prompt, system_prompt, response_schema, cache_system_prompt: bool, reasoning_effort=None):
-        litellm.enable_json_schema_validation=True
-        if "gemini/" in self.model.lower():
-            return query_gemini(user_prompt, 
-                                system_prompt, 
-                                self.model, 
-                                generation_schema=self.generation_schema, 
-                                cache_system_prompt=cache_system_prompt,
-                                response_schema=response_schema)
-        elif "ollama" in self.model.lower():
-            model = self.model.replace("ollama/", "")
-            return query_ollama(user_prompt, 
-                                system_prompt, 
-                                model, 
-                                generation_schema=self.generation_schema, 
-                                response_schema=response_schema)
-        elif "vllm" in self.model.lower():
-            return query_vllm(self.vllm_model,
-                              user_prompt,
-                              system_prompt,
-                              generation_schema=self.generation_schema,
-                              response_schema=response_schema,
-                              lora_request=self.lora_request,
-                              chat_template=self.chat_template)
-        else:
-            raise NotImplementedError("LLM model not supported")
-
 if __name__ == "__main__":
     # test ollama
     from pydantic import BaseModel, Field
@@ -361,6 +286,6 @@ if __name__ == "__main__":
     response_schema = ExampleResponse
     cache_system_prompt = False
     llm_interface = LLM_Interface(model="ollama/gpt-oss:120b", generation_schema="deterministic")
-    response = llm_interface.llm_scam_classification(user_prompt, system_prompt, response_schema, cache_system_prompt)
+    response = llm_interface.query(user_prompt, system_prompt, response_schema, cache_system_prompt)
     print("response:", response)
     print("response schema validation:", response_schema.model_validate_json(response))
