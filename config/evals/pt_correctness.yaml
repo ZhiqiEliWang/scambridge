@@ -14,70 +14,63 @@ gt_file: "data/hybrid_data/clean_psyscam_hybrid.jsonl"
 models:
   # teacher model
   - name: "teacher-model (gpt-oss:120b)"
-    file_path: "results/evals/fine_tune_vs_non_finetune_psyscam_test/teacher-model_gpt-oss_120b.jsonl"
+    file_path: "results/evals/ID_performance_fine_tun_vs_non_finetune_psyscam_hybrid_1458/teacher-model_gpt-oss_120b.jsonl"
 
   # ------------------------------------------------------------
   # models before fine-tuning (baseline models)
   # ------------------------------------------------------------
 
   - name: "student-b4-fine-tuning (qwen3:0.6b)"
-    file_path: "results/evals/fine_tune_vs_non_finetune_psyscam_test/student-b4-fine-tuning_qwen3_0.6b.jsonl"
+    file_path: "results/evals/ID_performance_fine_tun_vs_non_finetune_psyscam_hybrid_1458/student-b4-fine-tuning_qwen3_0.6b.jsonl"
 
   - name: "student-b4-fine-tuning (qwen3:1.7b)"
-    file_path: "results/evals/fine_tune_vs_non_finetune_psyscam_test/student-b4-fine-tuning_qwen3_1.7b.jsonl"
+    file_path: "results/evals/ID_performance_fine_tun_vs_non_finetune_psyscam_hybrid_1458/student-b4-fine-tuning_qwen3_1.7b.jsonl"
 
-  - name: "student-b4-fine-tuning (qwen3:8b)"
-    file_path: "results/evals/fine_tune_vs_non_finetune_psyscam_test/student-b4-fine-tuning_qwen3_8b.jsonl"
-
-  - name: "student-b4-fine-tuning (deepseek-r1:8b)"
-    file_path: "results/evals/fine_tune_vs_non_finetune_psyscam_test/student-b4-fine-tuning_deepseek-r1_8b.jsonl"
+  - name: "student-b4-fine-tuning (deepseek-r1:1.5b)"
+    file_path: "results/evals/ID_performance_fine_tun_vs_non_finetune_psyscam_hybrid_1458/student-b4-fine-tuning_deepseek-r1_1.5b.jsonl"
 
   # ------------------------------------------------------------
-  # models after fine-tuning (on oss120b output, filtered for correct predictions)
+  # models after fine-tuning ID
   # ------------------------------------------------------------
 
-  - name: "student-after-fine-tuning-full-system-prompt-larger-adaptor (qwen3:0.6b)"
-    file_path: "results/evals/fine_tune_vs_non_finetune_psyscam_test/student-after-fine-tuning-full-system-prompt-larger-adaptor_qwen3_0.6b.jsonl"
+  - name: "student-after-fine-tuning-ID (qwen3:0.6b)"
+    file_path: "results/evals/ID_performance_fine_tun_vs_non_finetune_psyscam_hybrid_1458/student-after-fine-tuning-ID_qwen3_0.6b.jsonl"
 
-  - name: "student-after-fine-tuning-full-system-prompt-larger-adaptor (qwen3:1.7b)"
-    file_path: "results/evals/fine_tune_vs_non_finetune_psyscam_test/student-after-fine-tuning-full-system-prompt-larger-adaptor_qwen3_1.7b.jsonl"
+  - name: "student-after-fine-tuning-ID (qwen3:1.7b)"
+    file_path: "results/evals/ID_performance_fine_tun_vs_non_finetune_psyscam_hybrid_1458/student-after-fine-tuning-ID_qwen3_1.7b.jsonl"
 
-  - name: "student-after-fine-tuning-full-system-prompt-larger-adaptor (qwen3:8b)"
-    file_path: "results/evals/fine_tune_vs_non_finetune_psyscam_test/student-after-fine-tuning-full-system-prompt-larger-adaptor_qwen3_8b.jsonl"
-
-  - name: "student-after-fine-tuning-full-system-prompt-larger-adaptor (deepseek-r1:8b)"
-    file_path: "results/evals/fine_tune_vs_non_finetune_psyscam_test/student-after-fine-tuning-full-system-prompt-larger-adaptor_deepseek-r1_8b.jsonl"
+  - name: "student-after-fine-tuning-ID (deepseek-r1:1.5b)"
+    file_path: "results/evals/ID_performance_fine_tun_vs_non_finetune_psyscam_hybrid_1458/student-after-fine-tuning-ID_deepseek-r1_1.5b.jsonl"
 
   # ------------------------------------------------------------
-  # models after fine-tuning with corrected reasoning traces and outputs
-  # Note: they are all using full system prompt
+  # models after fine-tuning ID mixture
   # ------------------------------------------------------------
 
-  - name: "student-after-fine-tuning-corrected-larger-adaptor (qwen3:0.6b)"
-    file_path: "results/evals/fine_tune_vs_non_finetune_psyscam_test/student-after-fine-tuning-corrected-larger-adaptor_qwen3_0.6b.jsonl"
+  - name: "student-after-fine-tuning-ID-mixture (qwen3:0.6b)"
+    file_path: "results/evals/loo/performance_psyscam_1458/student-after-fine-tuning-ID_qwen3_0.6b.jsonl"
 
-  - name: "student-after-fine-tuning-corrected-larger-adaptor (qwen3:1.7b)"
-    file_path: "results/evals/fine_tune_vs_non_finetune_psyscam_test/student-after-fine-tuning-corrected-larger-adaptor_qwen3_1.7b.jsonl"
+  - name: "student-after-fine-tuning-ID-mixture (qwen3:1.7b)"
+    file_path: "results/evals/loo/performance_psyscam_1458/student-after-fine-tuning-ID_qwen3_1.7b.jsonl"
 
-  - name: "student-after-fine-tuning-corrected-larger-adaptor (qwen3:8b)"
-    file_path: "results/evals/fine_tune_vs_non_finetune_psyscam_test/student-after-fine-tuning-corrected-larger-adaptor_qwen3_8b.jsonl"
-
-  - name: "student-after-fine-tuning-corrected-larger-adaptor (deepseek-r1:8b)"
-    file_path: "results/evals/fine_tune_vs_non_finetune_psyscam_test/student-after-fine-tuning-corrected-larger-adaptor_deepseek-r1_8b.jsonl"
+  - name: "student-after-fine-tuning-ID-mixture (deepseek-r1:1.5b)"
+    file_path: "results/evals/loo/performance_psyscam_1458/student-after-fine-tuning-ID_ds_r1_1.5b.jsonl"
 
   # ------------------------------------------------------------
-  # models after fine-tuning with corrected reasoning traces and outputs (gemini 3)
-  # Note: they are all using full system prompt 
+  # models after fine-tuning OOD
   # ------------------------------------------------------------
 
-  - name: "student-after-fine-tuning-corrected-gemini-3-larger-adaptor (qwen3:0.6b)"
-    file_path: "results/evals/fine_tune_vs_non_finetune_psyscam_test/student-after-fine-tuning-corrected-gemini-3-larger-adaptor_qwen3_0.6b.jsonl"
+  - name: "student-after-fine-tuning-OOD (qwen3:0.6b)"
+    file_path: "results/evals/loo/performance_psyscam_1458/student-after-fine-tuning-OOD_qwen3_0.6b.jsonl"
 
-  - name: "student-after-fine-tuning-corrected-gemini-3-larger-adaptor (qwen3:1.7b)"
-    file_path: "results/evals/fine_tune_vs_non_finetune_psyscam_test/student-after-fine-tuning-corrected-gemini-3-larger-adaptor_qwen3_1.7b.jsonl"
+  - name: "student-after-fine-tuning-OOD (qwen3:1.7b)"
+    file_path: "results/evals/loo/performance_psyscam_1458/student-after-fine-tuning-OOD_qwen3_1.7b.jsonl"
 
-  - name: "student-after-fine-tuning-corrected-gemini-3-larger-adaptor (qwen3:8b)"
-    file_path: "results/evals/fine_tune_vs_non_finetune_psyscam_test/student-after-fine-tuning-corrected-gemini-3-larger-adaptor_qwen3_8b.jsonl"
+  - name: "student-after-fine-tuning-OOD (deepseek-r1:1.5b)"
+    file_path: "results/evals/loo/performance_psyscam_1458/student-after-fine-tuning-OOD_ds_r1_1.5b.jsonl"
 
-  - name: "student-after-fine-tuning-corrected-gemini-3-larger-adaptor (deepseek-r1:8b)"
-    file_path: "results/evals/fine_tune_vs_non_finetune_psyscam_test/student-after-fine-tuning-corrected-gemini-3-larger-adaptor_deepseek-r1_8b.jsonl"
+  # ------------------------------------------------------------
+  # propriety models
+  # ------------------------------------------------------------
+
+  - name: "gpt-5.1-reasoning-pt"
+    file_path: "results/evals/proprietory_models/psyscam_1458/gpt-5.1-reasoning-pt.jsonl"

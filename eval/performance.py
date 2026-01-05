@@ -68,7 +68,7 @@ from llm_query.utils import mkdir_p
 from llm_query.response_handlers import handle_response_with_pydantic
 from data.dataset import load_datasets
 from eval.evaluation_prompt_templates import get_template
-from eval.visualizations import precision_recall_curve
+from eval.visualizations import precision_recall_plane
 
 
 def get_model_output_filename(model_name: str) -> str:
@@ -562,8 +562,8 @@ def main(cfg: DictConfig):
     print(f"\nIndividual model outputs saved as JSONL files in: {cfg.output_directory}")
     print(f"Aggregate comparison saved to: {os.path.join(cfg.output_directory, 'performance_comparison.json')}")
 
-    if cfg.get("precision_recall_curve", False):
-        precision_recall_curve(all_model_summaries, cfg.output_directory)
+    if cfg.get("precision_recall_plane", False):
+        precision_recall_plane(all_model_summaries, cfg.output_directory, skip_types=["Before Fine-tuning"])
 if __name__ == "__main__":
     main()
 

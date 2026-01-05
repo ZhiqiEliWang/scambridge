@@ -5,8 +5,11 @@ Evaluates the agreement between predicted PTs and ground truth PT labels.
 Assumes model outputs are already saved (from performance.py or similar).
 
 INPUT:
-- output_directory: Directory containing model JSONL output files (from performance.py)
+- output_directory: Directory where evaluation results and plots will be saved
 - gt_file: Path to ground truth JSONL file with PT labels (e.g., clean_psyscam_hybrid.jsonl)
+- models: List of models to evaluate, each with:
+    - name: Display name for the model
+    - file_path: Path to model output JSONL file (relative to project root or absolute)
 
 OUTPUT:
 - pt_correctness.json: Per-model PT metrics (accuracy, precision, recall, F1 for each PT)
@@ -32,10 +35,8 @@ from llm_query.templates import ScamClassificationResponse
 from llm_query.response_handlers import handle_response_with_pydantic
 from llm_query.utils import mkdir_p
 
-# Set seaborn style for publication-ready plots
-sns.set_context("paper")
-sns.set_style("whitegrid")
-
+import config.viz_config as viz_config
+viz_config.set_paper_style()
 
 # The 9 PT names used in the framework
 PT_NAMES = [
@@ -242,29 +243,6 @@ def evaluate_model_pts(
     return metrics
 
 
-def find_model_files(output_dir: str) -> List[Path]:
-    """
-    Find all model JSONL files in output directory.
-    Excludes dataset.jsonl and other non-model files.
-    
-    Args:
-        output_dir: Directory containing model output files
-    
-    Returns:
-        List of paths to model JSONL files
-    """
-    output_path = Path(output_dir)
-    model_files = []
-    
-    for f in output_path.glob("*.jsonl"):
-        # Skip dataset.jsonl
-        if f.name == "dataset.jsonl":
-            continue
-        model_files.append(f)
-    
-    return sorted(model_files)
-
-
 def print_pt_summary(model_name: str, metrics: Dict[str, Any]):
     """Print a formatted summary of PT metrics for a model."""
     print(f"\n{'='*70}")
@@ -290,10 +268,14 @@ def print_pt_summary(model_name: str, metrics: Dict[str, Any]):
 
 def resolve_model_file_path(file_path: str) -> Path:
     """
-    Resolve model file path.
+    Resolve model file path from config.
+    
+    Handles paths that are either:
+    - Relative to the project root (e.g., "results/evals/model.jsonl")
+    - Absolute paths (e.g., "/home/user/model.jsonl")
     
     Args:
-        file_path: File path from config (relative to project root or absolute)
+        file_path: File path from config
     
     Returns:
         Resolved Path object
@@ -313,26 +295,51 @@ def format_model_name(name: str) -> str:
         Formatted name (e.g., "ft-corrected-gemini3 (qwen3:0.6b)")
     """
     # Extract model size from parentheses if present
-    model_size = ""
+    model = ""
     prefix = name
     if "(" in name:
         prefix = name.split("(")[0].strip()
-        model_size = name.split("(")[-1].rstrip(")")
+        model = name.split("(")[-1].rstrip(")")
     
     # Shorten common prefixes
     prefix_mappings = {
         "teacher-model": "teacher",
-        "student-b4-fine-tuning": "baseline",
-        "student-after-fine-tuning-full-system-prompt-larger-adaptor": "ft-full-prompt",
-        "student-after-fine-tuning-corrected-larger-adaptor": "ft-corrected",
-        "student-after-fine-tuning-corrected-gemini-3-larger-adaptor": "ft-corrected-gemini3",
+        "student-b4-fine-tuning": "zero-shot",
+        "student-after-fine-tuning-ID": "ft-ID",
+        "student-after-fine-tuning-ID-mixture": "ft-ID-mix",
+        "student-after-fine-tuning-OOD": "ft-OOD",
+        "gpt-5.1-reasoning-pt": "GPT-5.1-reasoning",
+        "gpt-5.1-no-reasoning-pt": "GPT-5.1-no-reasoning",
     }
     
     formatted_prefix = prefix_mappings.get(prefix, prefix)
+
+    model_name_mappings = {
+        "qwen3:0.6b": "Qwen3 0.6B",
+        "qwen3:1.7b": "Qwen3 1.7B",
+        "deepseek-r1:1.5b": "DS R1 1.5B",
+        "gpt-oss:120b": "GPT-OSS 120B",
+    }
     
-    if model_size:
-        return f"{formatted_prefix} ({model_size})"
+    formatted_model = model_name_mappings.get(model, model)
+    if formatted_model:
+        return f"{formatted_prefix} ({formatted_model})"
     return formatted_prefix
+
+
+def get_model_prefix(display_name: str) -> str:
+    """
+    Extract the prefix (group) from a formatted model name.
+    
+    Args:
+        display_name: Formatted model name (e.g., "ft-ID (Qwen3 0.6B)")
+    
+    Returns:
+        The prefix part (e.g., "ft-ID")
+    """
+    if "(" in display_name:
+        return display_name.split("(")[0].strip()
+    return display_name
 
 
 def create_model_comparison_plot(
@@ -346,7 +353,7 @@ def create_model_comparison_plot(
         model_summaries: List of model summary dictionaries
         output_dir: Directory to save the plot
     """
-    fig, ax = plt.subplots(figsize=(12, 6))
+    fig, ax = plt.subplots(figsize=(9, 4))
     
     model_names = [s["name"] for s in model_summaries]
     # Format model names for display
@@ -365,25 +372,33 @@ def create_model_comparison_plot(
     
     ax.set_ylabel("Score", fontsize=11)
     ax.set_xlabel("Model", fontsize=11)
-    ax.set_title("PT Detection Performance Comparison", fontsize=12, fontweight="bold")
     ax.set_xticks(x)
-    ax.set_xticklabels(display_names, rotation=45, ha="right", fontsize=9)
-    ax.legend(loc="upper right", fontsize=9)
+    ax.set_xticklabels(display_names, rotation=45, ha="right", fontsize=7)
+    ax.legend(loc="upper right", fontsize=5)
     ax.set_ylim(0, 1.0)
     
     # Add value labels on bars
     for bars in [bars1, bars2, bars3]:
         for bar in bars:
             height = bar.get_height()
-            ax.annotate(f"{height:.2f}",
+            label = f"{height:.2f}".lstrip('0')  # Format as .xx instead of 0.xx
+            ax.annotate(label,
                         xy=(bar.get_x() + bar.get_width() / 2, height),
                         xytext=(0, 2),
                         textcoords="offset points",
                         ha="center", va="bottom", fontsize=7)
     
+    # Add vertical dashed lines between different model groups
+    prefixes = [get_model_prefix(name) for name in display_names]
+    for i in range(1, len(prefixes)):
+        if prefixes[i] != prefixes[i - 1]:
+            # Draw divider between groups (midpoint between adjacent bars)
+            divider_x = (x[i - 1] + x[i]) / 2
+            ax.axvline(x=divider_x, color='gray', linestyle='--', linewidth=1, alpha=0.7)
+    
     plt.tight_layout()
     output_path = output_dir / "pt_correctness_model_comparison.pdf"
-    plt.savefig(output_path, bbox_inches="tight")
+    viz_config.save_fig(output_path)
     plt.close()
     print(f"Saved model comparison plot to: {output_path}")
 
@@ -442,15 +457,13 @@ def create_per_pt_heatmap(
         cbar_kws={"label": "F1 Score"}
     )
     
-    ax.set_title("Per-PT F1 Scores Across Models", fontsize=12, fontweight="bold")
     ax.set_xlabel("Psychological Technique", fontsize=11)
     ax.set_ylabel("Model", fontsize=11)
     plt.xticks(rotation=45, ha="right", fontsize=9)
     plt.yticks(fontsize=9)
     
-    plt.tight_layout()
     output_path = output_dir / "pt_correctness_heatmap.pdf"
-    plt.savefig(output_path, bbox_inches="tight")
+    viz_config.save_fig(output_path)
     plt.close()
     print(f"Saved per-PT heatmap to: {output_path}")
 
@@ -509,7 +522,6 @@ def create_per_pt_bar_chart(
     
     ax.set_ylabel("Score", fontsize=11)
     ax.set_xlabel("Psychological Technique", fontsize=11)
-    ax.set_title("Per-PT Metrics (Averaged Across Models)", fontsize=12, fontweight="bold")
     ax.set_xticks(x)
     ax.set_xticklabels(pt_labels, rotation=45, ha="right", fontsize=9)
     ax.legend(loc="upper right", fontsize=9)
@@ -517,7 +529,7 @@ def create_per_pt_bar_chart(
     
     plt.tight_layout()
     output_path = output_dir / "pt_correctness_per_pt_avg.pdf"
-    plt.savefig(output_path, bbox_inches="tight")
+    viz_config.save_fig(output_path)
     plt.close()
     print(f"Saved per-PT average metrics plot to: {output_path}")
 
@@ -569,12 +581,11 @@ def create_metrics_radar_chart(
     ax.set_xticks(angles[:-1])
     ax.set_xticklabels(pt_short_names, fontsize=9)
     ax.set_ylim(0, 1)
-    ax.set_title("Top Models: Per-PT F1 Comparison", fontsize=12, fontweight="bold", pad=20)
     ax.legend(loc="upper right", bbox_to_anchor=(1.45, 1.0), fontsize=8)
     
     plt.tight_layout()
     output_path = output_dir / "pt_correctness_radar.pdf"
-    plt.savefig(output_path, bbox_inches="tight")
+    viz_config.save_fig(output_path)
     plt.close()
     print(f"Saved radar chart to: {output_path}")
 

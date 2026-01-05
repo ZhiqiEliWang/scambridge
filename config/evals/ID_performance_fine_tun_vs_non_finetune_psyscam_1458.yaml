@@ -6,7 +6,7 @@ output_directory: "results/evals/ID_performance_fine_tun_vs_non_finetune_psyscam
 test: false  # Set to true to limit to small subset for testing
 seed: 42
 
-precision_recall_curve: True
+precision_recall_plane: True
 
 # List of models to evaluate
 models:

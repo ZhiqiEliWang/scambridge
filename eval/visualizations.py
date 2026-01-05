@@ -1,14 +1,10 @@
 from typing import List, Dict, Any, Tuple
 import os
-
 import matplotlib.pyplot as plt
 import numpy as np
 
-# Use seaborn paper style as a base, but we will override sizes
-try:
-    plt.style.use('seaborn-v0_8-paper')
-except OSError:
-    plt.style.use('seaborn-paper')
+import config.viz_config as viz_config
+viz_config.set_paper_style()
 
 # --- CONFIGURATION FOR SINGLE COLUMN PAPER ---
 # Adjust standard parameters to fit a ~3.5 inch column width
@@ -18,8 +14,8 @@ plt.rcParams.update({
     'axes.titlesize': 9,              
     'xtick.labelsize': 8,             
     'ytick.labelsize': 8,
-    'legend.fontsize': 7,             
-    'legend.title_fontsize': 8,       
+    'legend.fontsize': 6,             
+    'legend.title_fontsize': 7,       
     'lines.markersize': 5,            
     'grid.linewidth': 0.5,
     'lines.linewidth': 1.0
@@ -88,16 +84,28 @@ def parse_experiment_name(name: str) -> Tuple[str, str]:
     return model_type, base_model
 
 
-def precision_recall_curve(all_model_summaries: List[Dict[str, Any]], output_dir: str) -> None:
+def precision_recall_plane(all_model_summaries: List[Dict[str, Any]], output_dir: str, skip_types: List[str] = None) -> None:
     """
     Plot the precision-recall curve for all models, optimized for single-column papers.
+    
+    Args:
+        all_model_summaries: List of model summaries
+        output_dir: Output directory for the plot
+        skip_types: List of model types to skip (e.g., ['Before Fine-tuning'])
     """
+    if skip_types is None:
+        skip_types = []
+    
     rows = []
     for summary in all_model_summaries:
         name = summary['name']
         metrics = summary['metrics']
         
         model_type, base_model = parse_experiment_name(name)
+        
+        # Skip unwanted types
+        if model_type in skip_types:
+            continue
         
         rows.append({
             'Model': name,
@@ -146,7 +154,7 @@ def precision_recall_curve(all_model_summaries: List[Dict[str, Any]], output_dir
         )
     
     # Add F1 iso-curves
-    for f1 in [0.3, 0.5, 0.7, 0.9]:
+    for f1 in [0.3, 0.5, 0.7, 0.8, 0.9]:
         recall_range = np.linspace(0.01, 1, 100)
         precision_f1 = (f1 * recall_range) / (2 * recall_range - f1)
         valid = (precision_f1 > 0) & (precision_f1 <= 1)
@@ -182,7 +190,7 @@ def precision_recall_curve(all_model_summaries: List[Dict[str, Any]], output_dir
     for type_name, color in type_colors.items():
         if type_name in used_model_types:
             type_handles.append(plt.Line2D([0], [0], marker='o', color='w',
-                               markerfacecolor=color, markersize=6,
+                               markerfacecolor=color, markersize=5,
                                markeredgecolor='black', linewidth=0))
             type_labels.append(type_name)
     
@@ -191,14 +199,11 @@ def precision_recall_curve(all_model_summaries: List[Dict[str, Any]], output_dir
     for base_name, marker in base_markers.items():
         if base_name in used_base_models:
             base_handles.append(plt.Line2D([0], [0], marker=marker, color='w',
-                               markerfacecolor='gray', markersize=6,
+                               markerfacecolor='gray', markersize=5,
                                markeredgecolor='black', linewidth=0))
             display_name = base_model_display_names.get(base_name, base_name)
             base_labels.append(display_name)
     
-    # Add legends - optimize placement for small space
-    # Using 'best' or specific corners. 
-    # Reducing handlelength and borderpad makes it tighter.
     if type_handles:
         legend1 = ax.legend(type_handles, type_labels, 
                           loc='lower left', 
@@ -222,7 +227,7 @@ def precision_recall_curve(all_model_summaries: List[Dict[str, Any]], output_dir
     plt.tight_layout(pad=0.5)
     
     # Save
-    output_path = os.path.join(output_dir, 'precision_recall_curve.pdf')
+    output_path = os.path.join(output_dir, 'precision_recall_plane.pdf')
     plt.savefig(output_path, format='pdf', bbox_inches='tight', facecolor='white')
     plt.close()
     
