@@ -13,10 +13,15 @@ INPUT:
 
 OUTPUT:
 - pt_correctness.json: Per-model PT metrics (accuracy, precision, recall, F1 for each PT)
-- pt_correctness_*.pdf: Publication-ready plots
+                       Also includes partial correctness metrics (Hamming Score, Jaccard Similarity, Sample-Level F1)
+- pt_correctness_*.pdf: Publication-ready plots including:
+    - Model comparison (Macro F1, Micro F1, Exact Match)
+    - Partial correctness comparison (Hamming Score, Jaccard Similarity, Sample-Level F1)
+    - Exact match vs Hamming score comparison
+    - Per-PT heatmap, bar charts, and radar chart
 
 USAGE:
-    python eval/pt_correctness.py --config-name=pt_correctness
+    python -m eval.pt_correctness --config-name=pt_correctness
 """
 
 import json
@@ -52,7 +57,7 @@ PT_NAMES = [
 ]
 
 
-def load_ground_truth_pts(gt_file: str) -> Dict[int, Dict[str, int]]:
+def load_ground_truth_pts(gt_file: str) -> Dict[int, Dict[str, Any]]:
     """
     Load ground truth PT labels from JSONL file.
     
@@ -60,15 +65,18 @@ def load_ground_truth_pts(gt_file: str) -> Dict[int, Dict[str, int]]:
         gt_file: Path to ground truth JSONL file
     
     Returns:
-        Dictionary mapping sample ID to PT features dict (PT name -> 0 or 1)
+        Dictionary mapping sample ID to dict with 'features' (PT name -> 0/1) and 'scam' (0/1)
     """
     gt_pts = {}
     with open(gt_file, 'r') as f:
         for line in f:
             entry = json.loads(line)
             sample_id = int(entry["id"])
-            # features is a dict with PT names as keys and 0/1 as values
-            gt_pts[sample_id] = entry["features"]
+            # Store both features and scam field
+            gt_pts[sample_id] = {
+                "features": entry["features"],
+                "scam": entry["scam"]
+            }
     
     print(f"Loaded ground truth PTs for {len(gt_pts)} samples from {gt_file}")
     return gt_pts
@@ -181,10 +189,69 @@ def compute_pt_metrics(
             exact_matches += 1
     exact_match_rate = exact_matches / len(pred_pts_list) if pred_pts_list else 0
     
+    # Partial correctness metrics (sample-level)
+    hamming_scores = []
+    jaccard_scores = []
+    sample_f1_scores = []
+    
+    for pred, gt in zip(pred_pts_list, gt_pts_list):
+        # Convert to binary arrays
+        pred_array = [pred.get(pt, 0) for pt in PT_NAMES]
+        gt_array = [gt.get(pt, 0) for pt in PT_NAMES]
+        
+        # Hamming Score: fraction of correct labels per sample
+        correct_labels = sum(p == g for p, g in zip(pred_array, gt_array))
+        hamming_scores.append(correct_labels / len(PT_NAMES))
+        
+        # Jaccard Similarity: |intersection| / |union|
+        pred_set = set(i for i, val in enumerate(pred_array) if val == 1)
+        gt_set = set(i for i, val in enumerate(gt_array) if val == 1)
+        
+        if len(pred_set) == 0 and len(gt_set) == 0:
+            # Both empty - perfect match
+            jaccard_scores.append(1.0)
+        elif len(pred_set.union(gt_set)) == 0:
+            # Should not happen but handle edge case
+            jaccard_scores.append(0.0)
+        else:
+            intersection = len(pred_set.intersection(gt_set))
+            union = len(pred_set.union(gt_set))
+            jaccard_scores.append(intersection / union)
+        
+        # Sample-level F1: F1 per sample
+        tp = sum(p == 1 and g == 1 for p, g in zip(pred_array, gt_array))
+        fp = sum(p == 1 and g == 0 for p, g in zip(pred_array, gt_array))
+        fn = sum(p == 0 and g == 1 for p, g in zip(pred_array, gt_array))
+        
+        if tp + fp == 0:
+            sample_precision = 0.0
+        else:
+            sample_precision = tp / (tp + fp)
+        
+        if tp + fn == 0:
+            sample_recall = 0.0
+        else:
+            sample_recall = tp / (tp + fn)
+        
+        if sample_precision + sample_recall == 0:
+            sample_f1 = 0.0
+        else:
+            sample_f1 = 2 * sample_precision * sample_recall / (sample_precision + sample_recall)
+        
+        sample_f1_scores.append(sample_f1)
+    
+    # Average partial correctness metrics
+    partial_correctness_metrics = {
+        "hamming_score": float(np.mean(hamming_scores)) if hamming_scores else 0.0,
+        "jaccard_similarity": float(np.mean(jaccard_scores)) if jaccard_scores else 0.0,
+        "sample_level_f1": float(np.mean(sample_f1_scores)) if sample_f1_scores else 0.0
+    }
+    
     return {
         "per_pt": per_pt_metrics,
         "macro_average": macro_metrics,
         "micro_average": micro_metrics,
+        "partial_correctness": partial_correctness_metrics,
         "exact_match_rate": float(exact_match_rate),
         "num_samples": len(pred_pts_list),
         "num_exact_matches": exact_matches
@@ -193,14 +260,16 @@ def compute_pt_metrics(
 
 def evaluate_model_pts(
     model_file: str,
-    gt_pts: Dict[int, Dict[str, int]]
+    gt_pts: Dict[int, Dict[str, Any]],
+    scam_only: bool = False
 ) -> Dict[str, Any]:
     """
     Evaluate PT correctness for a single model.
     
     Args:
         model_file: Path to model output JSONL file
-        gt_pts: Ground truth PT labels keyed by sample ID
+        gt_pts: Ground truth PT labels keyed by sample ID (contains 'features' and 'scam')
+        scam_only: If True, only evaluate samples where scam=1
     
     Returns:
         Dictionary with model metrics
@@ -211,6 +280,7 @@ def evaluate_model_pts(
     gt_pts_list = []
     parse_errors = 0
     missing_gt = 0
+    skipped_non_scam = 0
     
     for pred in predictions:
         sample_idx = pred.get("sample_idx")
@@ -225,6 +295,13 @@ def evaluate_model_pts(
             missing_gt += 1
             continue
         
+        gt_entry = gt_pts[sample_idx]
+        
+        # Filter by scam field if scam_only is True
+        if scam_only and gt_entry["scam"] != 1:
+            skipped_non_scam += 1
+            continue
+        
         # Extract predicted PTs from raw output
         predicted_pts = extract_predicted_pts(raw_output)
         if predicted_pts is None:
@@ -232,12 +309,13 @@ def evaluate_model_pts(
             continue
         
         pred_pts_list.append(predicted_pts)
-        gt_pts_list.append(gt_pts[sample_idx])
+        gt_pts_list.append(gt_entry["features"])
     
     # Compute metrics
     metrics = compute_pt_metrics(pred_pts_list, gt_pts_list)
     metrics["parse_errors"] = parse_errors
     metrics["missing_gt"] = missing_gt
+    metrics["skipped_non_scam"] = skipped_non_scam
     metrics["total_predictions"] = len(predictions)
     
     return metrics
@@ -251,6 +329,8 @@ def print_pt_summary(model_name: str, metrics: Dict[str, Any]):
     print(f"Samples evaluated: {metrics['num_samples']}")
     print(f"Parse errors: {metrics['parse_errors']}")
     print(f"Missing ground truth: {metrics['missing_gt']}")
+    if metrics.get('skipped_non_scam', 0) > 0:
+        print(f"Skipped non-scam samples: {metrics['skipped_non_scam']}")
     
     print(f"\n{'PT Name':<30} {'Acc':<8} {'Prec':<8} {'Rec':<8} {'F1':<8}")
     print("-" * 62)
@@ -264,6 +344,13 @@ def print_pt_summary(model_name: str, metrics: Dict[str, Any]):
     print(f"{'Macro Average':<30} {macro['accuracy']:<8.4f} {macro['precision']:<8.4f} {macro['recall']:<8.4f} {macro['f1']:<8.4f}")
     print(f"{'Micro Average':<30} {micro['accuracy']:<8.4f} {micro['precision']:<8.4f} {micro['recall']:<8.4f} {micro['f1']:<8.4f}")
     print(f"\nExact Match Rate: {metrics['exact_match_rate']:.4f} ({metrics['num_exact_matches']}/{metrics['num_samples']})")
+    
+    # Print partial correctness metrics
+    partial = metrics["partial_correctness"]
+    print(f"\nPartial Correctness Metrics:")
+    print(f"  Hamming Score:       {partial['hamming_score']:.4f}")
+    print(f"  Jaccard Similarity:  {partial['jaccard_similarity']:.4f}")
+    print(f"  Sample-Level F1:     {partial['sample_level_f1']:.4f}")
 
 
 def resolve_model_file_path(file_path: str) -> Path:
@@ -401,6 +488,126 @@ def create_model_comparison_plot(
     viz_config.save_fig(output_path)
     plt.close()
     print(f"Saved model comparison plot to: {output_path}")
+
+
+def create_partial_correctness_plot(
+    model_summaries: List[Dict[str, Any]], 
+    output_dir: Path
+) -> None:
+    """
+    Create a bar chart comparing Hamming Score, Jaccard Similarity, and Sample-Level F1 across models.
+    
+    Args:
+        model_summaries: List of model summary dictionaries
+        output_dir: Directory to save the plot
+    """
+    fig, ax = plt.subplots(figsize=(9, 4))
+    
+    model_names = [s["name"] for s in model_summaries]
+    # Format model names for display
+    display_names = [format_model_name(name) for name in model_names]
+    
+    x = np.arange(len(model_names))
+    width = 0.25
+    
+    hamming_score = [s["hamming_score"] for s in model_summaries]
+    jaccard_similarity = [s["jaccard_similarity"] for s in model_summaries]
+    sample_level_f1 = [s["sample_level_f1"] for s in model_summaries]
+    
+    bars1 = ax.bar(x - width, hamming_score, width, label="Hamming Score", color=sns.color_palette("deep")[0])
+    bars2 = ax.bar(x, jaccard_similarity, width, label="Jaccard Similarity", color=sns.color_palette("deep")[1])
+    bars3 = ax.bar(x + width, sample_level_f1, width, label="Sample-Level F1", color=sns.color_palette("deep")[2])
+    
+    ax.set_ylabel("Score", fontsize=11)
+    ax.set_xlabel("Model", fontsize=11)
+    ax.set_xticks(x)
+    ax.set_xticklabels(display_names, rotation=45, ha="right", fontsize=7)
+    ax.legend(loc="upper right", fontsize=5)
+    ax.set_ylim(0, 1.0)
+    
+    # Add value labels on bars
+    for bars in [bars1, bars2, bars3]:
+        for bar in bars:
+            height = bar.get_height()
+            label = f"{height:.2f}".lstrip('0')  # Format as .xx instead of 0.xx
+            ax.annotate(label,
+                        xy=(bar.get_x() + bar.get_width() / 2, height),
+                        xytext=(0, 2),
+                        textcoords="offset points",
+                        ha="center", va="bottom", fontsize=7)
+    
+    # Add vertical dashed lines between different model groups
+    prefixes = [get_model_prefix(name) for name in display_names]
+    for i in range(1, len(prefixes)):
+        if prefixes[i] != prefixes[i - 1]:
+            # Draw divider between groups (midpoint between adjacent bars)
+            divider_x = (x[i - 1] + x[i]) / 2
+            ax.axvline(x=divider_x, color='gray', linestyle='--', linewidth=1, alpha=0.7)
+    
+    plt.tight_layout()
+    output_path = output_dir / "pt_correctness_partial_correctness.pdf"
+    viz_config.save_fig(output_path)
+    plt.close()
+    print(f"Saved partial correctness plot to: {output_path}")
+
+
+def create_exact_match_hamming_plot(
+    model_summaries: List[Dict[str, Any]], 
+    output_dir: Path
+) -> None:
+    """
+    Create a bar chart comparing Exact Match Rate and Hamming Score across models.
+    
+    Args:
+        model_summaries: List of model summary dictionaries
+        output_dir: Directory to save the plot
+    """
+    fig, ax = plt.subplots(figsize=(9, 4))
+    
+    model_names = [s["name"] for s in model_summaries]
+    # Format model names for display
+    display_names = [format_model_name(name) for name in model_names]
+    
+    x = np.arange(len(model_names))
+    width = 0.35
+    
+    exact_match = [s["exact_match_rate"] for s in model_summaries]
+    hamming_score = [s["hamming_score"] for s in model_summaries]
+    
+    bars1 = ax.bar(x - width/2, exact_match, width, label="Exact Match", color=sns.color_palette("deep")[0])
+    bars2 = ax.bar(x + width/2, hamming_score, width, label="Hamming Score", color=sns.color_palette("deep")[1])
+    
+    ax.set_ylabel("Score", fontsize=11)
+    ax.set_xlabel("Model", fontsize=11)
+    ax.set_xticks(x)
+    ax.set_xticklabels(display_names, rotation=45, ha="right", fontsize=7)
+    ax.legend(loc="upper right", fontsize=5)
+    ax.set_ylim(0, 1.0)
+    
+    # Add value labels on bars
+    for bars in [bars1, bars2]:
+        for bar in bars:
+            height = bar.get_height()
+            label = f"{height:.2f}".lstrip('0')  # Format as .xx instead of 0.xx
+            ax.annotate(label,
+                        xy=(bar.get_x() + bar.get_width() / 2, height),
+                        xytext=(0, 2),
+                        textcoords="offset points",
+                        ha="center", va="bottom", fontsize=7)
+    
+    # Add vertical dashed lines between different model groups
+    prefixes = [get_model_prefix(name) for name in display_names]
+    for i in range(1, len(prefixes)):
+        if prefixes[i] != prefixes[i - 1]:
+            # Draw divider between groups (midpoint between adjacent bars)
+            divider_x = (x[i - 1] + x[i]) / 2
+            ax.axvline(x=divider_x, color='gray', linestyle='--', linewidth=1, alpha=0.7)
+    
+    plt.tight_layout()
+    output_path = output_dir / "pt_correctness_exact_match_hamming.pdf"
+    viz_config.save_fig(output_path)
+    plt.close()
+    print(f"Saved exact match vs hamming score plot to: {output_path}")
 
 
 def create_per_pt_heatmap(
@@ -604,6 +811,8 @@ def main(cfg: DictConfig):
     print(f"Output directory: {cfg.output_directory}")
     print(f"Ground truth file: {cfg.gt_file}")
     print(f"Number of models: {len(cfg.models)}")
+    scam_only = cfg.get("scam_only", False)
+    print(f"Scam only mode: {scam_only}")
     print(f"{'='*70}\n")
     
     # Load ground truth PT labels
@@ -614,6 +823,7 @@ def main(cfg: DictConfig):
         "timestamp": datetime.datetime.now().isoformat(),
         "output_directory": cfg.output_directory,
         "gt_file": cfg.gt_file,
+        "scam_only": scam_only,
         "models": {}
     }
     
@@ -631,7 +841,7 @@ def main(cfg: DictConfig):
         print(f"\nEvaluating: {model_name}")
         print(f"  File: {model_file}")
         
-        metrics = evaluate_model_pts(str(model_file), gt_pts)
+        metrics = evaluate_model_pts(str(model_file), gt_pts, scam_only=scam_only)
         all_results["models"][model_name] = {
             "file_path": str(model_file),
             **metrics
@@ -644,7 +854,10 @@ def main(cfg: DictConfig):
             "name": model_name,
             "macro_f1": metrics["macro_average"]["f1"],
             "micro_f1": metrics["micro_average"]["f1"],
-            "exact_match_rate": metrics["exact_match_rate"]
+            "exact_match_rate": metrics["exact_match_rate"],
+            "hamming_score": metrics["partial_correctness"]["hamming_score"],
+            "jaccard_similarity": metrics["partial_correctness"]["jaccard_similarity"],
+            "sample_level_f1": metrics["partial_correctness"]["sample_level_f1"]
         })
     
     if not model_summaries:
@@ -667,6 +880,15 @@ def main(cfg: DictConfig):
         print(f"{summary['name']:<55} {summary['macro_f1']:<10.4f} {summary['micro_f1']:<10.4f} {summary['exact_match_rate']:<12.4f}")
     print("=" * 87)
     
+    print(f"\n{'='*70}")
+    print(f"PARTIAL CORRECTNESS SUMMARY")
+    print(f"{'='*70}")
+    print(f"{'Model':<55} {'Hamming':<10} {'Jaccard':<10} {'Sample F1':<12}")
+    print("-" * 87)
+    for summary in model_summaries:
+        print(f"{summary['name']:<55} {summary['hamming_score']:<10.4f} {summary['jaccard_similarity']:<10.4f} {summary['sample_level_f1']:<12.4f}")
+    print("=" * 87)
+    
     # Find best model
     if model_summaries:
         best_macro_f1 = max(model_summaries, key=lambda x: x["macro_f1"])
@@ -683,6 +905,12 @@ def main(cfg: DictConfig):
     
     # Model comparison bar chart
     create_model_comparison_plot(model_summaries, output_path)
+    
+    # Partial correctness bar chart
+    create_partial_correctness_plot(model_summaries, output_path)
+    
+    # Exact match vs hamming score bar chart
+    create_exact_match_hamming_plot(model_summaries, output_path)
     
     # Per-PT heatmap across models
     create_per_pt_heatmap(all_results, output_path)

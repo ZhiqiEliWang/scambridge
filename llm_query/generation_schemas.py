@@ -100,4 +100,15 @@ generation_schemas = {
     "gpt_5.1_no_reasoning": {
         "reasoning": {"effort": "none"},
     },
+    "claude_4_reasoning": { # for claude opus >4 and sonnet >4
+        "thinking": {
+            "type": "enabled",
+            "budget_tokens": 1024
+        },
+    },
+    "claude_4_non_reasoning": {
+        "thinking": {
+            "type": "disabled",
+        },
+    },
 }

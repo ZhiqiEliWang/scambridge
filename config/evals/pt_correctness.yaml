@@ -9,6 +9,9 @@ output_directory: "results/evals/psyscam_pt_correctness"
 # Expected format: JSONL with fields: id, message, features (dict of PT name -> 0/1), scam
 gt_file: "data/hybrid_data/clean_psyscam_hybrid.jsonl"
 
+# Optional: only evaluate on scam messages (where scam=1). Default: False (evaluate all)
+scam_only: True
+
 # List of models to evaluate
 # Each model needs a name and file_path (relative to output_directory or absolute)
 models:
@@ -68,9 +71,3 @@ models:
   - name: "student-after-fine-tuning-OOD (deepseek-r1:1.5b)"
     file_path: "results/evals/loo/performance_psyscam_1458/student-after-fine-tuning-OOD_ds_r1_1.5b.jsonl"
 
-  # ------------------------------------------------------------
-  # propriety models
-  # ------------------------------------------------------------
-
-  - name: "gpt-5.1-reasoning-pt"
-    file_path: "results/evals/proprietory_models/psyscam_1458/gpt-5.1-reasoning-pt.jsonl"

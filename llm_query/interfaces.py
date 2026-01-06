@@ -5,6 +5,8 @@ from openai import OpenAI
 from vllm import LLM, SamplingParams
 from vllm.sampling_params import StructuredOutputsParams
 from vllm.lora.request import LoRARequest
+import anthropic
+
 import os
 import re
 import datetime
@@ -15,7 +17,7 @@ import warnings
 # Suppress LiteLLM verbose logging
 os.environ["LITELLM_LOG"] = "ERROR"
 
-from config.keys import gemini_key, openai_key, openrouter_key
+from config.keys import gemini_key, openai_key, openrouter_key, anthropic_key
 
 
 @dataclass
@@ -85,6 +87,29 @@ def query_openai(client, user_prompt, system_prompt, model, generation_schema, r
     )
     
     return LLM_Response(content=response.output_text, thinking=response.reasoning.summary)
+
+
+def query_anthropic(client, user_prompt, system_prompt, model, generation_schema, response_schema):
+    response = client.messages.create(
+        model=model,
+        system=[{"type": "text", "text": system_prompt, "cache_control": {"type": "ephemeral"}}],
+        messages=[
+            {"role": "user", "content": user_prompt}
+        ],
+        output_format={
+            "type": "json_schema",
+            "schema": response_schema.model_json_schema(),
+        },
+        **generation_schemas[generation_schema]
+    )
+    thinking = None
+    text = None
+    for block in response.content:
+        if block.type == "thinking":
+            thinking = block.text
+        elif block.type == "text":
+            text = block.text
+    return LLM_Response(content=text, thinking=thinking)
 
 
 def query_ollama(user_prompt, system_prompt, model, generation_schema, response_schema):
@@ -198,6 +223,10 @@ class LLM_Interface:
                     self.chat_template = f.read()
             else:
                 self.vllm_model = LLM(model=model_spec, enable_prefix_caching=True)
+        elif model.startswith("anthropic/"):
+            self.client = anthropic.Anthropic(api_key=anthropic_key)
+        else:
+            raise NotImplementedError("LLM model not supported")
 
     def __del__(self):
         if hasattr(self, 'vllm_model') and self.vllm_model is not None:
@@ -205,18 +234,7 @@ class LLM_Interface:
 
     def get_metadata(self):
         # model name
-        if "gemini/" in self.model.lower():
-            model_full_name = self.model
-        elif "ollama" in self.model.lower():
-            model_full_name = self.model
-        elif "openai" in self.model.lower():
-            model_full_name = self.model
-        elif "vllm" in self.model.lower():
-            model_full_name = self.model
-        elif "openrouter" in self.model.lower():
-            model_full_name = self.model
-        else:
-            raise NotImplementedError("LLM model not supported")
+        model_full_name = self.model
 
         # generation schemas
         generation_schema = generation_schemas[self.generation_schema]
@@ -250,6 +268,14 @@ class LLM_Interface:
             # remove the openai prefix from the model name
             model = self.model.replace("openai/", "")
             return query_openai(self.client,
+                                user_prompt, 
+                                system_prompt, 
+                                model, 
+                                generation_schema=self.generation_schema, 
+                                response_schema=response_schema)
+        elif "anthropic" in self.model.lower():
+            model = self.model.replace("anthropic/", "")
+            return query_anthropic(self.client,
                                 user_prompt, 
                                 system_prompt, 
                                 model, 
