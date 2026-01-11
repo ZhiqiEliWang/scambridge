@@ -6,6 +6,7 @@ from vllm import LLM, SamplingParams
 from vllm.sampling_params import StructuredOutputsParams
 from vllm.lora.request import LoRARequest
 import anthropic
+from anthropic import transform_schema
 
 import os
 import re
@@ -90,23 +91,26 @@ def query_openai(client, user_prompt, system_prompt, model, generation_schema, r
 
 
 def query_anthropic(client, user_prompt, system_prompt, model, generation_schema, response_schema):
-    response = client.messages.create(
+
+    response = client.beta.messages.create( # use beta API to support json schema output
         model=model,
         system=[{"type": "text", "text": system_prompt, "cache_control": {"type": "ephemeral"}}],
         messages=[
             {"role": "user", "content": user_prompt}
         ],
+        betas=["structured-outputs-2025-11-13"], # to support json schema output
         output_format={
             "type": "json_schema",
-            "schema": response_schema.model_json_schema(),
+            "schema": transform_schema(response_schema),
         },
+        max_tokens=2048,
         **generation_schemas[generation_schema]
     )
     thinking = None
     text = None
     for block in response.content:
         if block.type == "thinking":
-            thinking = block.text
+            thinking = block.thinking
         elif block.type == "text":
             text = block.text
     return LLM_Response(content=text, thinking=thinking)
@@ -301,17 +305,57 @@ class LLM_Interface:
             raise NotImplementedError("LLM model not supported")
 
 if __name__ == "__main__":
-    # test ollama
-    from pydantic import BaseModel, Field
+    # # test ollama
+    # from pydantic import BaseModel, Field
 
-    class ExampleResponse(BaseModel):
-        scam: int = Field(..., ge=0, le=1, description="1 if message is a scam, 0 if not")
+    # class ExampleResponse(BaseModel):
+    #     scam: int = Field(..., ge=0, le=1, description="1 if message is a scam, 0 if not")
     
-    user_prompt = "Message: Sign up for a free trial of our service and get 10% off your first month!"
-    system_prompt = "You are a scam detector. You are given a message and you need to determine if it is a scam or not."
-    response_schema = ExampleResponse
-    cache_system_prompt = False
-    llm_interface = LLM_Interface(model="ollama/gpt-oss:120b", generation_schema="deterministic")
-    response = llm_interface.query(user_prompt, system_prompt, response_schema, cache_system_prompt)
-    print("response:", response)
-    print("response schema validation:", response_schema.model_validate_json(response))
+    # user_prompt = "Message: Sign up for a free trial of our service and get 10% off your first month!"
+    # system_prompt = "You are a scam detector. You are given a message and you need to determine if it is a scam or not."
+    # response_schema = ExampleResponse
+    # cache_system_prompt = False
+    # llm_interface = LLM_Interface(model="ollama/gpt-oss:120b", generation_schema="deterministic")
+    # response = llm_interface.query(user_prompt, system_prompt, response_schema, cache_system_prompt)
+    # print("response:", response)
+    # print("response schema validation:", response_schema.model_validate_json(response))
+
+    client = anthropic.Anthropic(api_key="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")
+    from eval.evaluation_prompt_templates import get_template
+    import json
+    
+    system_prompt, user_prompt_template, response_schema = get_template("pt_based_analytical_classification_prompt")
+    transformed_schema = transform_schema(response_schema)
+    
+    # Check what's being cached
+    print("=== Cached Content Breakdown ===")
+    print(f"System prompt length (chars): {len(system_prompt)}")
+    print(f"JSON schema length (chars): {len(json.dumps(transformed_schema))}")
+    print("\n--- System Prompt ---")
+    print(system_prompt[:500] + "..." if len(system_prompt) > 500 else system_prompt)
+    print("\n--- Transformed JSON Schema ---")
+    print(json.dumps(transformed_schema, indent=2))
+    
+    # Count tokens for each part separately
+    print("\n=== Token Count for System Prompt Only ===")
+    token_count_system = client.beta.messages.count_tokens(
+        model="claude-sonnet-4-5",
+        system=system_prompt,
+        messages=[{"role": "user", "content": "Hello"}],
+        betas=["structured-outputs-2025-11-13"],
+    )
+    print(f"System prompt tokens: {token_count_system.input_tokens}")
+    
+    print("\n=== Token Count with JSON Schema ===")
+    token_count_with_schema = client.beta.messages.count_tokens(
+        model="claude-sonnet-4-5",
+        system=system_prompt,
+        messages=[{"role": "user", "content": "Hello"}],
+        betas=["structured-outputs-2025-11-13"],
+        output_format={
+            "type": "json_schema",
+            "schema": transformed_schema,
+        },
+    )
+    print(f"Total with schema: {token_count_with_schema.input_tokens}")
+    print(f"JSON schema adds: {token_count_with_schema.input_tokens - token_count_system.input_tokens} tokens")

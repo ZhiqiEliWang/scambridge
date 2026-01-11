@@ -2,6 +2,7 @@ from typing import List, Dict, Any, Tuple
 import os
 import matplotlib.pyplot as plt
 import numpy as np
+import seaborn as sns
 
 import config.viz_config as viz_config
 viz_config.set_paper_style()
@@ -23,14 +24,15 @@ plt.rcParams.update({
 
 # --- STANDARD COLORS (Tableau Palette) ---
 # Using standard matplotlib 'tab' colors for better distinction and standardization
+PALETTE_COLORS = sns.color_palette("Set2", n_colors=7)
 type_colors = {
-    'Teacher': 'tab:red',
-    'Vanilla Prompt': 'tab:blue',
-    'Before Fine-tuning': 'tab:purple',
-    'After Fine-tuning (OOD)': 'tab:green',
-    'After Fine-tuning (ID)': 'tab:orange',
-    'helpful Assistant': 'tab:brown',
-    'Other': 'tab:gray'
+    'Teacher': PALETTE_COLORS[0],
+    'Vanilla Prompt': PALETTE_COLORS[1],
+    'Before Fine-tuning': PALETTE_COLORS[2],
+    'After Fine-tuning (OOD)': PALETTE_COLORS[3],
+    'After Fine-tuning (ID)': PALETTE_COLORS[4],
+    'Helpful Assistant': PALETTE_COLORS[5],
+    'Other': PALETTE_COLORS[6]
 }
 
 # Define markers for base models
@@ -69,14 +71,14 @@ def parse_experiment_name(name: str) -> Tuple[str, str]:
         model_type = 'Teacher'
     elif 'vanilla' in prefix:
         model_type = 'Vanilla Prompt'
+    elif 'helpful-assistant' in prefix or 'helpful' in prefix:
+        model_type = 'Helpful Assistant'
     elif 'b4-fine-tuning' in prefix or 'before' in prefix:
         model_type = 'Before Fine-tuning'
     elif 'after-fine-tuning-ood' in prefix or 'ood' in prefix:
         model_type = 'After Fine-tuning (OOD)'
     elif 'after-fine-tuning-id' in prefix or ('after' in prefix and 'id' in prefix):
         model_type = 'After Fine-tuning (ID)'
-    elif 'helpful-assistant' in prefix or 'helpful' in prefix:
-        model_type = 'helpful Assistant'
     else:
         # Fallback for unknown types
         model_type = 'Other'
@@ -144,7 +146,7 @@ def precision_recall_plane(all_model_summaries: List[Dict[str, Any]], output_dir
         ax.scatter(
             row['Recall'],
             row['Precision'],
-            c=color,
+            color=color,
             marker=marker,
             s=size,
             edgecolors='black',

@@ -36,6 +36,9 @@ def set_paper_style(use_latex=False):
         'lines.markersize': 4,
         'grid.alpha': 0.3,              # Light grid lines
     }
+
+    sns.set_palette("Set2")
+    
     
     plt.rcParams.update(params)
 

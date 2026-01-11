@@ -12,3 +12,4 @@ wandb/
 llama.cpp/
 llama_factory_saves/
 llamaboard_cache/
+user_study_data/

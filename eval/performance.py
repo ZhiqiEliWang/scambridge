@@ -123,7 +123,6 @@ def save_model_results(output_dir: str, model_name: str, sample_predictions: Lis
         for pred in sample_predictions:
             f.write(json.dumps(pred) + '\n')
     
-    print(f"✓ Model results saved to: {model_file}")
 
 
 def get_completed_samples(sample_predictions: Optional[List[Dict[str, Any]]], total_samples: int) -> Set[int]:
@@ -178,8 +177,10 @@ def check_model_completion(output_dir: str, model_name: str, total_samples: int)
 def run_model_inference(
     model_cfg: DictConfig,
     dataset: Dataset,
+    output_dir: str,
     completed_samples: Optional[Set[int]] = None,
-    existing_predictions: Optional[List[Dict[str, Any]]] = None
+    existing_predictions: Optional[List[Dict[str, Any]]] = None,
+    save_every: int = 1
 ) -> Dict[str, Any]:
     """
     Run inference for a single model on the entire dataset.
@@ -188,8 +189,10 @@ def run_model_inference(
     Args:
         model_cfg: Configuration for this model run
         dataset: Hugging Face dataset with 'text' and 'labels' fields
+        output_dir: Directory to save intermediate results
         completed_samples: Set of sample indices already completed (for resume)
         existing_predictions: List of existing prediction records (for resume)
+        save_every: Save intermediate results every N samples (default: 10)
     
     Returns:
         Dictionary with predictions, ground truth, and error information
@@ -306,6 +309,14 @@ def run_model_inference(
             "raw_output": response.content if response else None,
             "error": has_error
         })
+        
+        # Save intermediate results periodically
+        if len(sample_predictions) % save_every == 0:
+            save_model_results(output_dir, model_cfg.name, sample_predictions)
+    
+    # Final save to ensure all results are persisted
+    save_model_results(output_dir, model_cfg.name, sample_predictions)
+    print(f"✓ Model results saved to: {Path(output_dir) / get_model_output_filename(model_cfg.name)}")
     
     return {
         "predictions": predictions,
@@ -491,6 +502,7 @@ def main(cfg: DictConfig):
         inference_results = run_model_inference(
             model_cfg=model_cfg,
             dataset=dataset,
+            output_dir=cfg.output_directory,
             completed_samples=completed_samples,
             existing_predictions=existing_sample_predictions
         )
@@ -508,13 +520,6 @@ def main(cfg: DictConfig):
         print(f"  Recall:    {metrics['recall']:.4f}")
         print(f"  F1 Score:  {metrics['f1']:.4f}")
         print(f"  Errors:    {inference_results['error_count']}/{len(dataset)}")
-        
-        # Save model results to individual JSONL file (for crash recovery)
-        save_model_results(
-            cfg.output_directory,
-            model_name,
-            inference_results["sample_predictions"]
-        )
         
         # Store summary for aggregate file
         model_summary = {

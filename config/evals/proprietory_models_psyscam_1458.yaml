@@ -137,3 +137,6 @@ models:
   - name: "claude-haiku-4.5-no-reasoning"
     llm: "anthropic/claude-haiku-4-5-20251001"
     generation_schema: "claude_4_non_reasoning"
+    template_name: "pt_based_analytical_classification_prompt" # full system prompt
+    template_params: {}
+    cache_system_prompt: True
