@@ -12,8 +12,7 @@ import config.viz_config as viz_config
 
 viz_config.set_paper_style()
 
-# Sample colors from Set2 palette for consistent group colors
-PALETTE_COLORS = sns.color_palette("Set2", n_colors=3)
+PALETTE_COLORS = sns.color_palette("colorblind", n_colors=3)
 GROUP_COLORS = {
     'control': PALETTE_COLORS[0],
     'plain': PALETTE_COLORS[1], 
@@ -488,7 +487,7 @@ def rq3_usefullness_and_trust(control_df, plain_df, pt_df, plot_dir):
     plot_df = pd.DataFrame(plot_data)
     
     # Bar plot comparing groups for each metric
-    fig, axes = plt.subplots(1, 3, figsize=(10, 4), sharey=True)
+    fig, axes = plt.subplots(1, 3, figsize=(17, 17/1.618), sharey=True)
     
     for idx, metric in enumerate(q_mapping.values()):
         ax = axes[idx]
@@ -497,7 +496,7 @@ def rq3_usefullness_and_trust(control_df, plain_df, pt_df, plot_dir):
         sns.barplot(data=metric_data, x='Group', y='Rating',
                     order=[group_labels[g] for g in group_names],
                     palette=[GROUP_COLORS[g] for g in group_names], hue='Group',
-                    alpha=0.9, ax=ax, errorbar='se', capsize=.2)
+                    saturation=1, ax=ax, errorbar='se', capsize=.2)
         
         ax.set_ylabel('Rating (1-5)' if idx == 0 else '')
         ax.set_xlabel('')
@@ -509,7 +508,7 @@ def rq3_usefullness_and_trust(control_df, plain_df, pt_df, plot_dir):
     plt.close()
     
     # Combined grouped bar plot
-    fig, ax = plt.subplots(figsize=(8, 5))
+    fig, ax = plt.subplots(figsize=(3.33, 3.33/1.618))
     
     summary_data = []
     for group in group_names:
@@ -526,7 +525,7 @@ def rq3_usefullness_and_trust(control_df, plain_df, pt_df, plot_dir):
     sns.barplot(data=summary_df, x='Metric', y='Mean', hue='Group',
                 palette=[GROUP_COLORS[g] for g in group_names],
                 hue_order=[group_labels[g] for g in group_names],
-                alpha=0.9, ax=ax, errorbar=None)
+                saturation=1, ax=ax, errorbar=None)
     
     # Add error bars manually
     x_positions = np.arange(len(q_mapping))
@@ -685,19 +684,23 @@ def rq4_explaination_preference(control_df, plain_df, pt_df, plot_dir):
     # Plot 1: Overall preference distribution
     fig, ax = plt.subplots()
     
-    plot_counts = [overall_counts.get(pref, 0) for pref in preference_order]
-    bars = ax.bar(preference_order, plot_counts, 
-                  color=[GROUP_COLORS[p.lower()] for p in preference_order], alpha=0.9)
+    overall_plot_data = pd.DataFrame({
+        'Preference': preference_order,
+        'Count': [overall_counts.get(pref, 0) for pref in preference_order]
+    })
+    sns.barplot(data=overall_plot_data, x='Preference', y='Count',
+                palette=[GROUP_COLORS[p.lower()] for p in preference_order],
+                order=preference_order, hue='Preference', saturation=1, ax=ax)
     
     # Add count labels on bars
-    for bar, count in zip(bars, plot_counts):
-        ax.annotate(f'{count}', xy=(bar.get_x() + bar.get_width() / 2, bar.get_height()),
-                    ha='center', va='bottom', fontsize=10)
+    for container in ax.containers:
+        ax.bar_label(container, fontsize=10)
     
     ax.set_ylabel('Count')
     ax.set_xlabel('Preferred Explanation Type')
-    # Add padding to y-axis to prevent label cutoff
-    ax.set_ylim(0, max(plot_counts) * 1.1)
+    ax.set_ylim(0, overall_plot_data['Count'].max() * 1.15)
+    if ax.get_legend():
+        ax.get_legend().remove()
     
     viz_config.save_fig(os.path.join(plot_dir, 'preference_overall.pdf'))
     plt.close()
@@ -720,7 +723,7 @@ def rq4_explaination_preference(control_df, plain_df, pt_df, plot_dir):
     
     sns.barplot(data=plot_df, x='Assigned Group', y='Count', hue='Preference',
                 palette=[GROUP_COLORS[p.lower()] for p in preference_order],
-                hue_order=preference_order, alpha=0.9, ax=ax)
+                hue_order=preference_order, saturation=1, ax=ax)
     
     ax.set_ylabel('Count')
     ax.set_xlabel('Assigned Group')
@@ -732,24 +735,28 @@ def rq4_explaination_preference(control_df, plain_df, pt_df, plot_dir):
     # Plot 3: Percentage stacked bar by group
     fig, ax = plt.subplots(figsize=(8, 5))
     
-    x = np.arange(len(group_names))
-    width = 0.6
-    bottom = np.zeros(len(group_names))
+    stacked_data = []
+    for group in group_names:
+        group_data = pref_results_df[pref_results_df['group'] == group]
+        group_pcts = group_data['preference'].value_counts(normalize=True) * 100
+        for pref in preference_order:
+            stacked_data.append({
+                'Group': group_labels[group],
+                'Preference': pref,
+                'Percentage': group_pcts.get(pref, 0)
+            })
+    stacked_df = pd.DataFrame(stacked_data)
     
-    for pref in preference_order:
-        pcts = []
-        for group in group_names:
-            group_data = pref_results_df[pref_results_df['group'] == group]
-            group_pcts = group_data['preference'].value_counts(normalize=True) * 100
-            pcts.append(group_pcts.get(pref, 0))
-        ax.bar(x, pcts, width, bottom=bottom, label=pref, 
-               color=GROUP_COLORS[pref.lower()], alpha=0.9)
-        bottom += pcts
+    stacked_df = stacked_df.pivot(index='Group', columns='Preference', values='Percentage')
+    stacked_df = stacked_df[preference_order]
+    stacked_df = stacked_df.reindex([group_labels[g] for g in group_names])
+    
+    stacked_df.plot(kind='bar', stacked=True, ax=ax, width=0.6,
+                    color=[GROUP_COLORS[p.lower()] for p in preference_order])
     
     ax.set_ylabel('Percentage (%)')
     ax.set_xlabel('Assigned Group')
-    ax.set_xticks(x)
-    ax.set_xticklabels([group_labels[g] for g in group_names])
+    ax.set_xticklabels([group_labels[g] for g in group_names], rotation=0)
     ax.legend(title='Preference')
     ax.set_ylim(0, 100)
     
@@ -764,6 +771,64 @@ def rq4_explaination_preference(control_df, plain_df, pt_df, plot_dir):
     
     return all_results
 
+
+
+def print_demographics(demographic_dict):
+    """Print demographic distribution (age, gender, education, english fluency, race)."""
+    education_order = ['highschool', 'college', 'bachelor', 'graduate']
+    education_labels = {'bachelor': 'Bachelor', 'highschool': 'High School', 'college': 'College', 'graduate': 'Graduate'}
+    
+    demographics = []
+    for subject, response in demographic_dict.items():
+        if isinstance(response, dict):
+            demographics.append({
+                'subject': subject,
+                'age': int(response.get('age', 0)),
+                'gender': response.get('gender', 'unknown').lower(),
+                'education': response.get('education', 'unknown').lower(),
+                'english_fluency': int(response.get('english_fluency', 0)),
+                'race': response.get('race', 'unknown').lower()
+            })
+    
+    demo_df = pd.DataFrame(demographics)
+    
+    print(f"\n{'='*50}")
+    print("DEMOGRAPHIC SUMMARY")
+    print(f"{'='*50}")
+    print(f"Total subjects: {len(demo_df)}")
+    
+    print(f"\nAge: mean={demo_df['age'].mean():.1f}, std={demo_df['age'].std():.1f}")
+    print(f"  Range: {demo_df['age'].min()}-{demo_df['age'].max()}")
+    age_bins = [18, 25, 35, 45, 55, 65, 100]
+    age_labels = ['18-24', '25-34', '35-44', '45-54', '55-64', '65+']
+    demo_df['age_group'] = pd.cut(demo_df['age'], bins=age_bins, labels=age_labels, right=False)
+    for label in age_labels:
+        count = (demo_df['age_group'] == label).sum()
+        pct = count / len(demo_df) * 100
+        print(f"  {label}: {count} ({pct:.1f}%)")
+    
+    print(f"\nGender:")
+    for gender, count in demo_df['gender'].value_counts().items():
+        pct = count / len(demo_df) * 100
+        print(f"  {gender}: {count} ({pct:.1f}%)")
+    
+    print(f"\nEducation:")
+    edu_counts = demo_df['education'].value_counts()
+    for edu in education_order:
+        if edu in edu_counts.index:
+            count = edu_counts[edu]
+            pct = count / len(demo_df) * 100
+            print(f"  {education_labels.get(edu, edu)}: {count} ({pct:.1f}%)")
+    
+    print(f"\nEnglish Fluency (1-5):")
+    for fluency, count in demo_df['english_fluency'].value_counts().sort_index().items():
+        pct = count / len(demo_df) * 100
+        print(f"  {fluency}: {count} ({pct:.1f}%)")
+    
+    print(f"\nRace:")
+    for race, count in demo_df['race'].value_counts().items():
+        pct = count / len(demo_df) * 100
+        print(f"  {race}: {count} ({pct:.1f}%)")
 
 
 def main():
@@ -784,6 +849,10 @@ def main():
             if not demographic_response.empty:
                 demographic_dict[subject] = demographic_response.iloc[0]
 
+    print("="*100)
+    print("Demographics")
+    print("="*100)
+    print_demographics(demographic_dict)
     print("="*100)
     print("RQ1 Accuracy")
     print("="*100)

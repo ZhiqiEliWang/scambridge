@@ -13,7 +13,7 @@ from tqdm import tqdm
 from llm_query.interfaces import LLM_Interface
 from llm_query.response_handlers import handle_response_with_pydantic
 from llm_query.utils import write_jsonl, load_done_ids, mkdir_p
-from eval.evaluation_prompt_templates import get_template
+from eval_detector.evaluation_prompt_templates import get_template
 from train_detector.prepare_distillation_dataset import (
     load_and_convert_to_sharegpt,
     save_dataset,

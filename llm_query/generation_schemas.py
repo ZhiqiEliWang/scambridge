@@ -43,6 +43,13 @@ generation_schemas = {
         "max_tokens": 4096,
         "reasoning_effort" : "true",
     },
+    "explainer_qwen3":{
+        "temperature": 0.6,
+        "top_p": 0.95,
+        "top_k": 20,
+        "max_tokens": 4096,
+        "reasoning_effort" : "false",
+    },
     "scam_classification_reasoning_deepseek-r1": {
         "temperature": 0.6,
         "top_p": 0.95,

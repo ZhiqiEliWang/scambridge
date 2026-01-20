@@ -67,8 +67,8 @@ from llm_query.interfaces import LLM_Interface
 from llm_query.utils import mkdir_p
 from llm_query.response_handlers import handle_response_with_pydantic
 from data.dataset import load_datasets
-from eval.evaluation_prompt_templates import get_template
-from eval.visualizations import precision_recall_plane
+from eval_detector.evaluation_prompt_templates import get_template
+from eval_detector.visualizations import precision_recall_plane
 
 
 def get_model_output_filename(model_name: str) -> str:
@@ -82,7 +82,7 @@ def get_model_output_filename(model_name: str) -> str:
         Safe filename for the model
     """
     # Replace spaces and special characters with underscores
-    safe_name = model_name.replace(" ", "_").replace("(", "").replace(")", "").replace(":", "_")
+    safe_name = model_name.replace(" ", "_").replace("(", "").replace(")", "").replace(":", "_").replace("/", "_")
     return f"{safe_name}.jsonl"
 
 

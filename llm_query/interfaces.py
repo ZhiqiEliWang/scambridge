@@ -29,39 +29,46 @@ class LLM_Response:
 
 def query_gemini(user_prompt, system_prompt, model, generation_schema, response_schema, cache_system_prompt: bool):
     os.environ["GEMINI_API_KEY"] = gemini_key
-    params = get_supported_openai_params(model)
-    assert "response_format" in params
+    if response_schema is not None:
+        params = get_supported_openai_params(model)
+        assert "response_format" in params
     if "pro" in model and len(system_prompt) < 8000:
         cache_system_prompt = False # gemini-x-pro only cache long system prompts
     elif "flash" in model and len(system_prompt) < 4000:
         cache_system_prompt = False # gemini-x-flash only cache long system prompts
     # litellm.set_verbose = True # for debugging
+    
+    # Build common arguments
+    common_args = {
+        "model": model,
+        **generation_schemas[generation_schema]
+    }
+    
+    if response_schema is not None:
+        common_args["response_format"] = {"type": "json_object", "response_schema": response_schema.model_json_schema()}
+    
     if cache_system_prompt:
         response = completion(
-        model=model,
-        messages=[
-            {"role": "system",
-             "content": [
-                {"type": "text", 
-                "text": system_prompt,
-                "cache_control": {"type": "ephemeral", "ttl": "3600s"}
-                }
-                ]},
-            {"role": "user", "content": user_prompt}
-        ],
-        response_format={"type": "json_object", "response_schema": response_schema.model_json_schema()},
-        **generation_schemas[generation_schema]
-    )
+            messages=[
+                {"role": "system",
+                 "content": [
+                    {"type": "text", 
+                    "text": system_prompt,
+                    "cache_control": {"type": "ephemeral", "ttl": "3600s"}
+                    }
+                    ]},
+                {"role": "user", "content": user_prompt}
+            ],
+            **common_args
+        )
     else: 
         response = completion(
-            model=model,
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt}
             ],
-        response_format={"type": "json_object", "response_schema": response_schema.model_json_schema()},
-        **generation_schemas[generation_schema]
-    )
+            **common_args
+        )
     if generation_schemas[generation_schema].get("reasoning_effort", None) != "disable":
         thinking = response.choices[0].message.reasoning_content
     else:
@@ -72,12 +79,15 @@ def query_gemini(user_prompt, system_prompt, model, generation_schema, response_
     return LLM_Response(content=response.choices[0].message.content, thinking=thinking)
 
 def query_openai(client, user_prompt, system_prompt, model, generation_schema, response_schema):
-    response = client.responses.create(
-        model=model,
-        input=user_prompt,
-        instructions=system_prompt,
-        reasoning=generation_schemas[generation_schema]["reasoning"],
-        text = {
+    request_args = {
+        "model": model,
+        "input": user_prompt,
+        "instructions": system_prompt,
+        "reasoning": generation_schemas[generation_schema]["reasoning"]
+    }
+    
+    if response_schema is not None:
+        request_args["text"] = {
             "format": {
                 "type": "json_schema",
                 "schema": response_schema.model_json_schema(),
@@ -85,27 +95,35 @@ def query_openai(client, user_prompt, system_prompt, model, generation_schema, r
                 "strict": True
             }
         }
-    )
+    
+    response = client.responses.create(**request_args)
     
     return LLM_Response(content=response.output_text, thinking=response.reasoning.summary)
 
 
 def query_anthropic(client, user_prompt, system_prompt, model, generation_schema, response_schema):
-
-    response = client.beta.messages.create( # use beta API to support json schema output
-        model=model,
-        system=[{"type": "text", "text": system_prompt, "cache_control": {"type": "ephemeral"}}],
-        messages=[
+    request_args = {
+        "model": model,
+        "system": [{"type": "text", "text": system_prompt, "cache_control": {"type": "ephemeral"}}],
+        "messages": [
             {"role": "user", "content": user_prompt}
         ],
-        betas=["structured-outputs-2025-11-13"], # to support json schema output
-        output_format={
+        "max_tokens": 2048,
+        **generation_schemas[generation_schema]
+    }
+    
+    if response_schema is not None:
+        # Use beta API to support json schema output
+        request_args["betas"] = ["structured-outputs-2025-11-13"]
+        request_args["output_format"] = {
             "type": "json_schema",
             "schema": transform_schema(response_schema),
-        },
-        max_tokens=2048,
-        **generation_schemas[generation_schema]
-    )
+        }
+        response = client.beta.messages.create(**request_args)
+    else:
+        # Use regular API for unstructured output
+        response = client.messages.create(**request_args)
+    
     thinking = None
     text = None
     for block in response.content:
@@ -133,18 +151,25 @@ def query_ollama(user_prompt, system_prompt, model, generation_schema, response_
         else:
             print(f"No reasoning effort provided for model {model}, defaulting to 'false'")
             think_flag = "false"
-    response = ollama.chat(
-        model=model,
-        messages=[
+    
+    request_args = {
+        "model": model,
+        "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt}
         ],
-        think=think_flag,
-        format=response_schema.model_json_schema(),
-        stream=False, # only return the final response
-        options=options
-    )
-    return LLM_Response(content=response.message.content, thinking=response.message.thinking)
+        "think": think_flag,
+        "stream": False,  # only return the final response
+        "options": options
+    }
+    
+    if response_schema is not None:
+        request_args["format"] = response_schema.model_json_schema()
+    
+    response = ollama.chat(**request_args)
+    content = response.message.content
+    thinking = getattr(response.message, "thinking", None)
+    return LLM_Response(content=content, thinking=thinking)
 
 
 def query_vllm(llm, user_prompt, system_prompt, generation_schema, response_schema, lora_request=None, chat_template=None):
@@ -155,13 +180,16 @@ def query_vllm(llm, user_prompt, system_prompt, generation_schema, response_sche
     if "reasoning" in generation_schema and not "non_reasoning" in generation_schema:
         warnings.warn(f"vllm only supports native reasoning. The parsing for reasoning traces should be handled by chat template.")
 
+    sampling_params_args = {
+        "temperature": generation_schemas[generation_schema].get("temperature", 0.7),
+        "top_p": generation_schemas[generation_schema].get("top_p", 0.9),
+        "max_tokens": generation_schemas[generation_schema].get("max_tokens", 4096)
+    }
     
-    sampling_params = SamplingParams(
-        temperature=generation_schemas[generation_schema].get("temperature", 0.7),
-        top_p=generation_schemas[generation_schema].get("top_p", 0.9),
-        max_tokens=generation_schemas[generation_schema].get("max_tokens", 4096),
-        structured_outputs=StructuredOutputsParams(json=response_schema.model_json_schema())
-    )
+    if response_schema is not None:
+        sampling_params_args["structured_outputs"] = StructuredOutputsParams(json=response_schema.model_json_schema())
+    
+    sampling_params = SamplingParams(**sampling_params_args)
     
     if lora_request is not None:
         outputs = llm.chat(messages=[messages], 
@@ -229,8 +257,10 @@ class LLM_Interface:
                 self.vllm_model = LLM(model=model_spec, enable_prefix_caching=True)
         elif model.startswith("anthropic/"):
             self.client = anthropic.Anthropic(api_key=anthropic_key)
+        elif model.startswith("ollama/"):
+            pass # ollama is managed by the ollama library
         else:
-            raise NotImplementedError("LLM model not supported")
+            raise NotImplementedError(f"Model: {model} not supported")
 
     def __del__(self):
         if hasattr(self, 'vllm_model') and self.vllm_model is not None:
@@ -305,57 +335,17 @@ class LLM_Interface:
             raise NotImplementedError("LLM model not supported")
 
 if __name__ == "__main__":
-    # # test ollama
-    # from pydantic import BaseModel, Field
+    # test ollama
+    from pydantic import BaseModel, Field
 
-    # class ExampleResponse(BaseModel):
-    #     scam: int = Field(..., ge=0, le=1, description="1 if message is a scam, 0 if not")
+    class ExampleResponse(BaseModel):
+        scam: int = Field(..., ge=0, le=1, description="1 if message is a scam, 0 if not")
     
-    # user_prompt = "Message: Sign up for a free trial of our service and get 10% off your first month!"
-    # system_prompt = "You are a scam detector. You are given a message and you need to determine if it is a scam or not."
-    # response_schema = ExampleResponse
-    # cache_system_prompt = False
-    # llm_interface = LLM_Interface(model="ollama/gpt-oss:120b", generation_schema="deterministic")
-    # response = llm_interface.query(user_prompt, system_prompt, response_schema, cache_system_prompt)
-    # print("response:", response)
-    # print("response schema validation:", response_schema.model_validate_json(response))
-
-    client = anthropic.Anthropic(api_key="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")
-    from eval.evaluation_prompt_templates import get_template
-    import json
-    
-    system_prompt, user_prompt_template, response_schema = get_template("pt_based_analytical_classification_prompt")
-    transformed_schema = transform_schema(response_schema)
-    
-    # Check what's being cached
-    print("=== Cached Content Breakdown ===")
-    print(f"System prompt length (chars): {len(system_prompt)}")
-    print(f"JSON schema length (chars): {len(json.dumps(transformed_schema))}")
-    print("\n--- System Prompt ---")
-    print(system_prompt[:500] + "..." if len(system_prompt) > 500 else system_prompt)
-    print("\n--- Transformed JSON Schema ---")
-    print(json.dumps(transformed_schema, indent=2))
-    
-    # Count tokens for each part separately
-    print("\n=== Token Count for System Prompt Only ===")
-    token_count_system = client.beta.messages.count_tokens(
-        model="claude-sonnet-4-5",
-        system=system_prompt,
-        messages=[{"role": "user", "content": "Hello"}],
-        betas=["structured-outputs-2025-11-13"],
-    )
-    print(f"System prompt tokens: {token_count_system.input_tokens}")
-    
-    print("\n=== Token Count with JSON Schema ===")
-    token_count_with_schema = client.beta.messages.count_tokens(
-        model="claude-sonnet-4-5",
-        system=system_prompt,
-        messages=[{"role": "user", "content": "Hello"}],
-        betas=["structured-outputs-2025-11-13"],
-        output_format={
-            "type": "json_schema",
-            "schema": transformed_schema,
-        },
-    )
-    print(f"Total with schema: {token_count_with_schema.input_tokens}")
-    print(f"JSON schema adds: {token_count_with_schema.input_tokens - token_count_system.input_tokens} tokens")
+    user_prompt = "Message: Sign up for a free trial of our service and get 10% off your first month!"
+    system_prompt = "You are a scam detector. You are given a message and you need to determine if it is a scam or not."
+    response_schema = ExampleResponse
+    cache_system_prompt = False
+    llm_interface = LLM_Interface(model="ollama/gpt-oss:120b", generation_schema="deterministic")
+    response = llm_interface.query(user_prompt, system_prompt, response_schema, cache_system_prompt)
+    print("response:", response)
+    print("response schema validation:", response_schema.model_validate_json(response))

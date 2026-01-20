@@ -13,7 +13,7 @@ from openai import OpenAI
 
 from config.keys import openai_key
 from llm_query.utils import mkdir_p
-from eval.evaluation_prompt_templates import get_template
+from eval_detector.evaluation_prompt_templates import get_template
 from train_detector.prepare_distillation_dataset import save_dataset
 from train_detector.teacher_inference import load_jsonl_dataset
 

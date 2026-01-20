@@ -37,7 +37,7 @@ def set_paper_style(use_latex=False):
         'grid.alpha': 0.3,              # Light grid lines
     }
 
-    sns.set_palette("Set2")
+    sns.set_palette("colorblind")
     
     
     plt.rcParams.update(params)
