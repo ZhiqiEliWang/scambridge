@@ -1,4 +1,4 @@
-# PT Based Scam Detection and Explaination
+# PT Based Scam Detection and Explanation
 
 NOTE: This version should be the internal version for the project. The internal version should have every script for this project (including finetuning, data preparation, etc.). The camera ready version should be the version that is used for replicating the results in the paper. The camera ready version should be using our fine-tuned models instead of having to train them from scratch.
 
@@ -15,7 +15,7 @@ An LLM-based system for detecting and explaining psychological techniques (PTs) 
 Run the setup script to clone dependencies and create the conda environment:
 
 ```bash
-./setup.sh
+bash setup.sh
 ```
 
 This will:
@@ -44,40 +44,58 @@ pip install -e ".[torch,metrics]"
 
 ## Project Structure
 
+This repository is organized by pipeline stage: data prep, querying/generation, training, and evaluation.
+
 ```
-scam-detect/
-├── llm_query/              # LLM querying backbone for scam classification
-├── data/                   # Datasets (BBB, real-world scam data, etc.)
-├── llama_factory_scripts/  # Fine-tuning and distillation scripts
-├── config/                 # Configuration files for different tasks
-├── results/                # Output results from LLM queries
-├── notebooks/              # Jupyter notebooks for analysis
-└── visualization/          # HTML visualization tools
+spade/
+├── config/               # Hydra/YAML configs for querying, training, evals, and baselines
+├── data/                 # Dataset loaders and dataset conversion/cleanup utilities
+├── llm_query/            # Main inference/query pipeline, prompt templates, and response handlers
+├── train_detector/       # Detector distillation/teacher inference + fine-tuning scripts
+├── train_explainer/      # Explainer data prep and fine-tuning scripts
+├── eval_detector/        # Detector metrics, plots, and ablation/performance evaluation scripts
+├── eval_explainer/       # Explainer generation + metric/evaluation pipeline
+├── main_exp_scripts/     # Paper-oriented experiment driver scripts (e.g., LOO pipeline)
+├── exp_utility_scripts/  # One-off experiment helper scripts
+├── user_study/           # User-study scripts and study artifacts
+├── temp/                 # Temporary intermediate outputs (JSONL artifacts)
+├── environment.yml       # Conda environment definition
+└── setup.sh              # Environment/bootstrap setup script
 ```
 
 ## Usage
+To reproduce key results from the paper, use the following entry points:
 
-### LLM Query Tasks
-
-Run scam classification tasks using Hydra configuration:
-
+### Main Experiments: PsyScam Evaluation
+Evaluate configured models on the PsyScam benchmark:
 ```bash
-python llm_query/llm_query_main.py --config-name=<config_name>
+python -m eval_detector.performance --config-name ID_performance_fine_tun_vs_non_finetune_psyscam_1458.yaml
 ```
 
-Example configurations:
-- `llm_scam_classification.yaml` - Basic scam classification
-- `llm_scam_classification_psy_scam_v3_prompt.yaml` - Psychological scam detection
-- `bbb_cleaning.yaml` - BBB data cleaning
+### Leave-One-Out Evaluation
 
+```bash
+bash main_exp_scripts/loo_eval.sh
+```
+
+### PT Correctness:
+
+```bash
+python -m eval_detector.pt_correctness
+```
 
 ### Fine-tuning
 
-Prepare distillation datasets and run fine-tuning scripts in `llama_factory_scripts/`.
+Prepare distillation datasets and run fine-tuning scripts in `train_detector/fine_tuning_scripts/` and `train_explainer/`.
 
 ## Configuration
 
-All task configurations are stored in `config/llm_query/`. Edit the YAML files to customize:
+Configuration files are organized under `config/`:
+- `config/llm_query/` for inference/query tasks
+- `config/evals/` for evaluation runs
+- `config/non_llm_baseline/` for traditional baseline methods
+
+Edit YAML files to customize:
 - Model selection
 - Prompt templates
 - Data sources
@@ -86,4 +104,3 @@ All task configurations are stored in `config/llm_query/`. Edit the YAML files t
 ## License
 
 [Add your license here]
-
