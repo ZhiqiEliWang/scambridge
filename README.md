@@ -12,7 +12,7 @@ An LLM-based system for detecting and explaining psychological techniques (PTs) 
 
 ### Installation
 
-Run the setup script to clone dependencies and create the conda environment:
+Run the setup script to clone dependencies and create conda environments:
 
 ```bash
 bash setup.sh
@@ -21,12 +21,25 @@ bash setup.sh
 This will:
 1. Clone the [llama.cpp](https://github.com/ggml-org/llama.cpp) repository
 2. Create a conda environment named `scam` from `environment.yml`
+3. Create a conda environment named `explainer_metrics` from `environment.explainer_metrics.yml`
 
-### Activate Environment
+Optional flags:
+- `--recreate-env` recreates existing conda environments
+- `--skip-metrics-env` skips the `explainer_metrics` environment
+
+### Activate Environments
 
 ```bash
 conda activate scam
 ```
+
+For explainer metrics (used by `eval_explainer/run_metrics.py` and Phase 2 of `eval_explainer/run_pipeline.sh`):
+
+```bash
+conda activate explainer_metrics
+```
+
+`eval_explainer/run_metrics.py` expects an AlignScore checkpoint (`AlignScore-large.ckpt`). Download it from the AlignScore release and update `ckpt_path` in `eval_explainer/run_metrics.py` for your local path.
 
 ### Install LLaMA-Factory
 
@@ -58,9 +71,28 @@ spade/
 ├── main_exp_scripts/     # Paper-oriented experiment driver scripts (e.g., LOO pipeline)
 ├── user_study/           # User-study scripts and study artifacts
 ├── temp/                 # Temporary intermediate outputs (JSONL artifacts)
-├── environment.yml       # Conda environment definition
+├── environment.yml       # Main conda environment definition (`scam`)
+├── environment.explainer_metrics.yml  # Reproducible metrics environment (`explainer_metrics`)
 └── setup.sh              # Environment/bootstrap setup script
 ```
+
+## Models and Data
+
+Models used in the experiments are in this Hugging Face collection:
+
+https://hf.co/collections/ZhiqiEliWang/spade
+
+To port a model to Ollama, download the model files and run:
+
+```bash
+sh load_model.sh
+```
+
+User study data is available at:
+
+https://drive.google.com/drive/folders/1u8z3V9TVIfZsksY1VcKL3ZLiFxbK_g-p?usp=sharing
+
+Access to this drive will be granted upon request.
 
 ## Usage
 To reproduce key results from the paper, use the following entry points:
