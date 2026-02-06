@@ -13,3 +13,5 @@ llama.cpp/
 llama_factory_saves/
 llamaboard_cache/
 user_study_data/
+user_study/user_study_data/
+temp/

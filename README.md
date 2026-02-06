@@ -48,7 +48,7 @@ This repository is organized by pipeline stage: data prep, querying/generation, 
 
 ```
 spade/
-├── config/               # Hydra/YAML configs for querying, training, evals, and baselines
+├── config/               # Hydra/YAML configs for querying, training, and evaluation
 ├── data/                 # Dataset loaders and dataset conversion/cleanup utilities
 ├── llm_query/            # Main inference/query pipeline, prompt templates, and response handlers
 ├── train_detector/       # Detector distillation/teacher inference + fine-tuning scripts
@@ -56,7 +56,6 @@ spade/
 ├── eval_detector/        # Detector metrics, plots, and ablation/performance evaluation scripts
 ├── eval_explainer/       # Explainer generation + metric/evaluation pipeline
 ├── main_exp_scripts/     # Paper-oriented experiment driver scripts (e.g., LOO pipeline)
-├── exp_utility_scripts/  # One-off experiment helper scripts
 ├── user_study/           # User-study scripts and study artifacts
 ├── temp/                 # Temporary intermediate outputs (JSONL artifacts)
 ├── environment.yml       # Conda environment definition
@@ -93,7 +92,6 @@ Prepare distillation datasets and run fine-tuning scripts in `train_detector/fin
 Configuration files are organized under `config/`:
 - `config/llm_query/` for inference/query tasks
 - `config/evals/` for evaluation runs
-- `config/non_llm_baseline/` for traditional baseline methods
 
 Edit YAML files to customize:
 - Model selection
