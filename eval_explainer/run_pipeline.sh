@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Configuration
-OUTPUT_DIR="results/evals/explainer_eval"
+OUTPUT_DIR="results/evals/explainer_eval_test"
 DEVICE="cuda"
 
 # ==========================================

@@ -1,45 +1,6 @@
 """
 Model performance evaluation script.
 Runs multiple models on a dataset and compares their performance.
-
-OUTPUT STRUCTURE:
-
-1. Individual Model Files (JSONL format, one per model):
-    - Filename: <model_name>.jsonl (e.g., "teacher-model_gpt-oss_120b.jsonl")
-    - Format: One JSON object per line, each containing:
-        * sample_idx: Index of the sample
-        * message: Full message text
-        * prediction: Model's prediction (0 or 1)
-        * ground_truth: True label
-        * thinking: Model's reasoning/thinking process
-        * raw_output: Raw LLM response
-        * error: Whether there was an error
-    - These files support auto-resume functionality
-
-2. Aggregate Comparison File (JSON format):
-    - Filename: Specified in config (e.g., "performance_comparison.json")
-    - Contains: Dataset info, model configs, metrics summary
-    - Does NOT contain individual predictions (to keep it lightweight)
-    - Regenerated every time the script runs
-
-AUTO-RESUME MECHANISM (2-LEVEL):
-
-Level 1: Complete Model Skip
-    - If a model's JSONL file exists with all dataset entries completed
-    - Then skip this model entirely
-
-Level 2: Partial Completion Resume
-    - If a model's JSONL file exists but NOT all entries are complete
-    - Resume from the last processed sample
-    - Only process remaining samples
-    - Append new predictions to existing JSONL file
-
-Implementation Details:
-    - Each model has its own JSONL file for crash recovery
-    - After each model completes, its JSONL file is saved
-    - Model name should be unique for each llm+template combination
-    - Sample indices are tracked to determine which samples are done
-    
 Example Usage:
     # First run (processes all samples)
     python eval/performance.py --config-name=performance_fine_tune_vs_non_finetune
@@ -53,6 +14,7 @@ Example Usage:
 
 import json
 import datetime
+import time
 from pathlib import Path
 from typing import Dict, List, Any, Optional, Set
 from tqdm import tqdm
@@ -262,13 +224,16 @@ def run_model_inference(
         json_response = None
         has_error = False
         response = None
+        query_latency = 0.0
         for attempt in range(5):
+            start_time = time.time()
             response = llm_interface.query(
                 user_prompt=user_prompt,
                 system_prompt=system_prompt,
                 response_schema=response_schema,
                 cache_system_prompt=model_cfg.get("cache_system_prompt", False)
             )
+            query_latency = time.time() - start_time
 
             if response is None:
                 has_error = True
@@ -307,7 +272,8 @@ def run_model_inference(
             "ground_truth": label,
             "thinking": response.thinking if response else None,
             "raw_output": response.content if response else None,
-            "error": has_error
+            "error": has_error,
+            "latency": query_latency
         })
         
         # Save intermediate results periodically
@@ -318,12 +284,17 @@ def run_model_inference(
     save_model_results(output_dir, model_cfg.name, sample_predictions)
     print(f"✓ Model results saved to: {Path(output_dir) / get_model_output_filename(model_cfg.name)}")
     
+    # Calculate average latency
+    latencies = [p.get("latency", 0) for p in sample_predictions if p.get("latency") is not None]
+    avg_latency = sum(latencies) / len(latencies) if latencies else 0.0
+    
     return {
         "predictions": predictions,
         "ground_truth": ground_truth,
         "sample_predictions": sample_predictions,
         "error_count": error_count,
-        "error_details": error_details
+        "error_details": error_details,
+        "avg_latency": avg_latency
     }
 
 
@@ -479,6 +450,10 @@ def main(cfg: DictConfig):
             metrics = compute_metrics(predictions, ground_truth)
             error_count = sum(1 for p in existing_sample_predictions if p.get("error", False))
             
+            # Calculate average latency from existing predictions
+            latencies = [p.get("latency", 0) for p in existing_sample_predictions if p.get("latency") is not None]
+            avg_latency = sum(latencies) / len(latencies) if latencies else 0.0
+            
             all_model_summaries.append({
                 "name": model_name,
                 "config": {
@@ -489,7 +464,8 @@ def main(cfg: DictConfig):
                     "cache_system_prompt": model_cfg.get("cache_system_prompt", False)
                 },
                 "metrics": metrics,
-                "num_errors": error_count
+                "num_errors": error_count,
+                "avg_latency": avg_latency
             })
             continue
         
@@ -520,6 +496,7 @@ def main(cfg: DictConfig):
         print(f"  Recall:    {metrics['recall']:.4f}")
         print(f"  F1 Score:  {metrics['f1']:.4f}")
         print(f"  Errors:    {inference_results['error_count']}/{len(dataset)}")
+        print(f"  Avg Latency: {inference_results['avg_latency']:.3f}s")
         
         # Store summary for aggregate file
         model_summary = {
@@ -532,7 +509,8 @@ def main(cfg: DictConfig):
                 "cache_system_prompt": model_cfg.get("cache_system_prompt", False)
             },
             "metrics": metrics,
-            "num_errors": inference_results["error_count"]
+            "num_errors": inference_results["error_count"],
+            "avg_latency": inference_results["avg_latency"]
         }
         all_model_summaries.append(model_summary)
     
@@ -552,12 +530,13 @@ def main(cfg: DictConfig):
     print("\n" + "="*60)
     print("MODEL COMPARISON SUMMARY")
     print("="*60)
-    print(f"{'Model':<40} {'Accuracy':<12} {'Precision':<12} {'Recall':<12} {'F1':<12}")
-    print("-"*73)
+    print(f"{'Model':<40} {'Accuracy':<12} {'Precision':<12} {'Recall':<12} {'F1':<12} {'Avg Latency':<12}")
+    print("-"*88)
     for model_summary in all_model_summaries:
         m = model_summary["metrics"]
-        print(f"{model_summary['name']:<40} {m['accuracy']:<12.4f} {m['precision']:<12.4f} {m['recall']:<12.4f} {m['f1']:<12.4f}")
-    print("="*73)
+        avg_lat = model_summary.get("avg_latency", 0.0)
+        print(f"{model_summary['name']:<40} {m['accuracy']:<12.4f} {m['precision']:<12.4f} {m['recall']:<12.4f} {m['f1']:<12.4f} {avg_lat:<12.3f}s")
+    print("="*88)
     
     # Find best model
     if all_model_summaries:

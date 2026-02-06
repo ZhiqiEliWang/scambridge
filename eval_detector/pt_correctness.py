@@ -423,9 +423,8 @@ def format_model_name(name: str) -> str:
     prefix_mappings = {
         "teacher-model": "Teacher",
         "student-b4-fine-tuning": "Zero-Shot",  
-        "student-after-fine-tuning-ID": "Same-Domain",  # trained and tested on same
-        "student-after-fine-tuning-ID-mixture": "Multi-Domain",
-        "student-after-fine-tuning-OOD": "Different-Domain",  # trained ≠ tested
+        "student-after-fine-tuning-ID-mixture": "SPADE(ID)",
+        "student-after-fine-tuning-OOD": "SPADE(OOD)",
         "gpt-5.1-reasoning-pt": "GPT-5.1 (+PT)",
         "gpt-5.1-no-reasoning-pt": "GPT-5.1 (Vanilla)",
     }  
@@ -448,15 +447,17 @@ def format_model_name(name: str) -> str:
 def get_model_prefix(display_name: str) -> str:
     """
     Extract the prefix (group) from a formatted model name.
+    Splits on the last ' (' to handle prefixes that contain parentheses (e.g., "SPADE(ID)").
     
     Args:
-        display_name: Formatted model name (e.g., "ft-ID (Qwen3 0.6B)")
+        display_name: Formatted model name (e.g., "SPADE(ID) (Qwen3 0.6B)")
     
     Returns:
-        The prefix part (e.g., "ft-ID")
+        The prefix part (e.g., "SPADE(ID)")
     """
-    if "(" in display_name:
-        return display_name.split("(")[0].strip()
+    idx = display_name.rfind(" (")
+    if idx != -1:
+        return display_name[:idx]
     return display_name
 
 
@@ -568,7 +569,7 @@ def create_grouped_f1_comparison_plot(
     
     # Define model sizes and training conditions order
     student_models = ["Qwen3 0.6B", "Qwen3 1.7B", "DS R1 1.5B"]
-    student_conditions = ["Zero-Shot", "Same-Domain", "Multi-Domain", "Different-Domain"]
+    student_conditions = ["Zero-Shot", "SPADE(ID)", "SPADE(OOD)"]
     
     # Build lookup: (model_size, training_condition) -> metric value
     data_lookup = {}
@@ -625,23 +626,14 @@ def create_grouped_f1_comparison_plot(
     ax.set_xlabel("Model", fontsize=12)
     ax.set_xticks([teacher_x] + student_x)
     ax.set_xticklabels(["GPT-OSS 120B"] + student_models, fontsize=12)
-    # Create two separate legends for custom row layout
+    ax.tick_params(axis='y', labelsize=12)
+    # Single-row legend
+    all_legend_labels = ["Teacher", "Zero-Shot", "SPADE(ID)", "SPADE(OOD)"]
     handles, labels = ax.get_legend_handles_labels()
     label_to_handle = {lbl: h for h, lbl in zip(handles, labels)}
-    
-    row1_labels = ["Teacher", "Zero-Shot"]
-    row2_labels = ["Same-Domain", "Multi-Domain", "Different-Domain"]
-    row1_handles = [label_to_handle[l] for l in row1_labels if l in label_to_handle]
-    row2_handles = [label_to_handle[l] for l in row2_labels if l in label_to_handle]
-    row1_labels = [l for l in row1_labels if l in label_to_handle]
-    row2_labels = [l for l in row2_labels if l in label_to_handle]
-    
-    from matplotlib.legend import Legend
-    
-    leg1 = Legend(ax, row1_handles, row1_labels, loc="upper center", bbox_to_anchor=(0.5, 1.24), ncol=len(row1_handles), fontsize=11, frameon=True)
-    leg2 = Legend(ax, row2_handles, row2_labels, loc="upper center", bbox_to_anchor=(0.5, 1.14), ncol=len(row2_handles), fontsize=11, frameon=True)
-    ax.add_artist(leg1)
-    ax.add_artist(leg2)
+    legend_handles = [label_to_handle[l] for l in all_legend_labels if l in label_to_handle]
+    legend_labels = [l for l in all_legend_labels if l in label_to_handle]
+    ax.legend(legend_handles, legend_labels, loc="upper center", bbox_to_anchor=(0.5, 1.18), ncol=len(legend_handles), fontsize=11, frameon=True, columnspacing=0.8, handletextpad=0.4)
     ax.set_ylim(0, 1.0)
     
     for bars in all_bars:

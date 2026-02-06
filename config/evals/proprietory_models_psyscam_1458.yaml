@@ -9,6 +9,22 @@ seed: 42
 # List of models to evaluate
 models:
   # ------------------------------------------------------------
+  # gpt-oss-120b models
+  # ------------------------------------------------------------
+  - name: "gpt-oss-120b-reasoning"
+    llm: "ollama/gpt-oss:120b"
+    generation_schema: "scam_classification_reasoning"
+    template_name: "simple_classification_prompt"  
+    template_params: {}  # Optional params to pass to template function
+    cache_system_prompt: True
+
+  - name: "gpt-oss-120b-reasoning-pt"
+    llm: "ollama/gpt-oss:120b"
+    generation_schema: "scam_classification_reasoning"
+    template_name: "pt_based_analytical_classification_prompt"  
+    template_params: {}  # Optional params to pass to template function
+    cache_system_prompt: True
+  # ------------------------------------------------------------
   # GPT-5.1 models
   # ------------------------------------------------------------
   - name: "gpt-5.1-reasoning-pt"
@@ -110,19 +126,32 @@ models:
   # ------------------------------------------------------------
   # Claude Sonnet 4.5 models
   # ------------------------------------------------------------
-  - name: "claude-sonnet-4.5-reasoning"
-    llm: "anthropic/claude-sonnet-4-5-20250929"
-    generation_schema: "claude_4_reasoning"
-    template_name: "pt_based_analytical_classification_prompt" # full system prompt
-    template_params: {}
-    cache_system_prompt: True
+  # - name: "claude-sonnet-4.5-reasoning"
+  #   llm: "anthropic/claude-sonnet-4-5-20250929"
+  #   generation_schema: "claude_4_reasoning"
+  #   template_name: "simple_classification_prompt" # full system prompt
+  #   template_params: {}
+  #   cache_system_prompt: True
 
-  - name: "claude-sonnet-4.5-no-reasoning"
-    llm: "anthropic/claude-sonnet-4-5-20250929"
-    generation_schema: "claude_4_non_reasoning"
-    template_name: "pt_based_analytical_classification_prompt" # full system prompt
-    template_params: {}
-    cache_system_prompt: True
+  # - name: "claude-sonnet-4.5-reasoning-pt"
+  #   llm: "anthropic/claude-sonnet-4-5-20250929"
+  #   generation_schema: "claude_4_reasoning"
+  #   template_name: "pt_based_analytical_classification_prompt" # full system prompt
+  #   template_params: {}
+  #   cache_system_prompt: True
+
+  # - name: "claude-sonnet-4.5-no-reasoning"
+  #   llm: "anthropic/claude-sonnet-4-5-20250929"
+  #   generation_schema: "claude_4_non_reasoning"
+  #   template_name: "simple_classification_prompt" # full system prompt
+  #   template_params: {}
+  #   cache_system_prompt: True
+  # - name: "claude-sonnet-4.5-no-reasoning-pt"
+  #   llm: "anthropic/claude-sonnet-4-5-20250929"
+  #   generation_schema: "claude_4_non_reasoning"
+  #   template_name: "pt_based_analytical_classification_prompt" # full system prompt
+  #   template_params: {}
+  #   cache_system_prompt: True
 
   # ------------------------------------------------------------
   # Claude Haiku 4.5 models
@@ -130,13 +159,28 @@ models:
   - name: "claude-haiku-4.5-reasoning"
     llm: "anthropic/claude-haiku-4-5-20251001"
     generation_schema: "claude_4_reasoning"
+    template_name: "simple_classification_prompt" # full system prompt
+    template_params: {}
+    cache_system_prompt: True
+
+  - name: "claude-haiku-4.5-reasoning-pt"
+    llm: "anthropic/claude-haiku-4-5-20251001"
+    generation_schema: "claude_4_reasoning"
     template_name: "pt_based_analytical_classification_prompt" # full system prompt
     template_params: {}
     cache_system_prompt: True
 
-  - name: "claude-haiku-4.5-no-reasoning"
-    llm: "anthropic/claude-haiku-4-5-20251001"
-    generation_schema: "claude_4_non_reasoning"
-    template_name: "pt_based_analytical_classification_prompt" # full system prompt
-    template_params: {}
-    cache_system_prompt: True
+  # - name: "claude-haiku-4.5-no-reasoning"
+  #   llm: "anthropic/claude-haiku-4-5-20251001"
+  #   generation_schema: "claude_4_non_reasoning"
+  #   template_name: "simple_classification_prompt" # full system prompt
+  #   template_params: {}
+  #   cache_system_prompt: True
+
+  # - name: "claude-haiku-4.5-no-reasoning-pt"
+  #   llm: "anthropic/claude-haiku-4-5-20251001"
+  #   generation_schema: "claude_4_non_reasoning"
+  #   template_name: "pt_based_analytical_classification_prompt" # full system prompt
+  #   template_params: {}
+  #   cache_system_prompt: True
+

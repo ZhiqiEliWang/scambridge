@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import time
 from datasets import Dataset
 from omegaconf import DictConfig
 from tqdm import tqdm
@@ -93,6 +94,11 @@ def obtain_detector_output(detector_model, messages, ground_truth, output_dir):
     
     if is_complete:
         print(f"✓ Detector output for '{detector_model}' already completed ({len(completed_samples)}/{len(dataset)} samples). Loading from file.")
+        # Calculate average latency from existing predictions
+        latencies = [p.get("latency", 0) for p in existing_predictions if p.get("latency") is not None]
+        if latencies:
+            avg_latency = sum(latencies) / len(latencies)
+            print(f"Detector average latency: {avg_latency:.3f}s")
         return existing_predictions
     
     if completed_samples:
@@ -108,21 +114,29 @@ def obtain_detector_output(detector_model, messages, ground_truth, output_dir):
         save_every=1 
     )
     
+    print(f"Detector average latency: {inference_results['avg_latency']:.3f}s")
     return inference_results["sample_predictions"]
 
 
 def obtain_explanations(explainer_model, detector_outputs):
     llm_interface = LLM_Interface(model=explainer_model, generation_schema="explainer_qwen3")
     explanations = []
+    latencies = []
     for detector_output in tqdm(detector_outputs, desc="Obtaining explanations"):
         user_msg = f"<think>{detector_output['thinking']}</think>{detector_output['raw_output']}"
+        start_time = time.time()
         explanation = llm_interface.query(
             user_msg, 
             EXPLAINER_SYSTEM_PROMPT, 
             response_schema=None, 
             cache_system_prompt=False
         ).content
-        explanations.append({**detector_output, "explanation": explanation})
+        latency = time.time() - start_time
+        latencies.append(latency)
+        explanations.append({**detector_output, "explanation": explanation, "latency": latency})
+    
+    avg_latency = sum(latencies) / len(latencies) if latencies else 0.0
+    print(f"Explainer average latency: {avg_latency:.3f}s")
     return explanations
 
 
@@ -162,17 +176,25 @@ def generate_and_save_zeroshot(detector_outputs, output_dir, device="cuda"):
     # Initialize model (Only works in Gen Environment)
     llm_interface = LLM_Interface(model="ollama/qwen3:0.6b-fp16", generation_schema="explainer_qwen3")
     
+    latencies = []
     with open(filepath, 'a') as f:
         for idx, det_out in enumerate(tqdm(detector_outputs, desc="Generating zero-shot")):
             if idx in existing: continue
             
             user_msg = f"<think>{det_out['thinking']}</think>{det_out['raw_output']}"
+            start_time = time.time()
             explanation = llm_interface.query(
                 user_msg, EXPLAINER_SYSTEM_PROMPT, response_schema=None, cache_system_prompt=False
             ).content
+            latency = time.time() - start_time
+            latencies.append(latency)
             
-            f.write(json.dumps({"idx": idx, "explanation": explanation}) + "\n")
+            f.write(json.dumps({"idx": idx, "explanation": explanation, "latency": latency}) + "\n")
             f.flush()
+    
+    if latencies:
+        avg_latency = sum(latencies) / len(latencies)
+        print(f"Zero-shot baseline average latency: {avg_latency:.3f}s")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()

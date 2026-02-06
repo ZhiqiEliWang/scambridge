@@ -17,40 +17,36 @@ plt.rcParams.update({
     'ytick.labelsize': 8,
     'legend.fontsize': 6,             
     'legend.title_fontsize': 7,       
-    'lines.markersize': 5,            
+    'lines.markersize': 6,            
     'grid.linewidth': 0.5,
     'lines.linewidth': 1.0
 })
 
-# --- STANDARD COLORS (Tableau Palette) ---
-# Using standard matplotlib 'tab' colors for better distinction and standardization
-PALETTE_COLORS = sns.color_palette("Set2", n_colors=7)
-type_colors = {
-    'Teacher': PALETTE_COLORS[0],
-    'Vanilla Prompt': PALETTE_COLORS[1],
-    'Before Fine-tuning': PALETTE_COLORS[2],
-    'After Fine-tuning (OOD)': PALETTE_COLORS[3],
-    'After Fine-tuning (ID)': PALETTE_COLORS[4],
-    'Helpful Assistant': PALETTE_COLORS[5],
-    'Other': PALETTE_COLORS[6]
-}
+
+MODEL_TYPE_ORDER = [
+    'gpt-oss-120b',
+    'Zero-Shot',
+    'Helpful Assistant',
+    'SPADE (Ours)',
+    
+]
 
 # Define markers for base models
 base_markers = {
     'gpt-oss:120b': '*',
     'qwen3:0.6b': 'o',
-    'qwen3:1.7b': 's',
-    'ds_r1:1.5b': '^',
-    'gemma3:1b': 'v',
+    'qwen3:1.7b': 'p',
+    'deepseek-r1:1.5b': '^',
+    'gemma3:1b': 'X',
     'llama3.2:1b': 'D',
 }
 
 # Human-readable names for base models
 base_model_display_names = {
-    'gpt-oss:120b': 'GPT-OSS 120B',
+    'gpt-oss:120b': 'gpt-oss-120b',
     'qwen3:0.6b': 'Qwen3 0.6B',
     'qwen3:1.7b': 'Qwen3 1.7B',
-    'ds_r1:1.5b': 'DeepSeek-R1 1.5B',
+    'deepseek-r1:1.5b': 'DeepSeek-R1 1.5B',
     'gemma3:1b': 'Gemma3 1B',
     'llama3.2:1b': 'Llama3.2 1B',
 }
@@ -68,9 +64,9 @@ def parse_experiment_name(name: str) -> Tuple[str, str]:
         prefix = name.lower()
     
     if 'teacher' in prefix:
-        model_type = 'Teacher'
+        model_type = 'gpt-oss-120b'
     elif 'vanilla' in prefix:
-        model_type = 'Vanilla Prompt'
+        model_type = 'Zero-Shot'
     elif 'helpful-assistant' in prefix or 'helpful' in prefix:
         model_type = 'Helpful Assistant'
     elif 'b4-fine-tuning' in prefix or 'before' in prefix:
@@ -78,7 +74,7 @@ def parse_experiment_name(name: str) -> Tuple[str, str]:
     elif 'after-fine-tuning-ood' in prefix or 'ood' in prefix:
         model_type = 'After Fine-tuning (OOD)'
     elif 'after-fine-tuning-id' in prefix or ('after' in prefix and 'id' in prefix):
-        model_type = 'After Fine-tuning (ID)'
+        model_type = 'SPADE (Ours)'
     else:
         # Fallback for unknown types
         model_type = 'Other'
@@ -121,9 +117,17 @@ def precision_recall_plane(all_model_summaries: List[Dict[str, Any]], output_dir
         print("No model data to plot.")
         return
     
+    # Collect unique model types and assign colors dynamically
+    unique_model_types = sorted(
+        set(row['Model Type'] for row in rows),
+        key=lambda x: MODEL_TYPE_ORDER.index(x) if x in MODEL_TYPE_ORDER else len(MODEL_TYPE_ORDER)
+    )
+    palette_colors = sns.color_palette("Set2", n_colors=len(unique_model_types))
+    type_colors = {model_type: palette_colors[i] for i, model_type in enumerate(unique_model_types)}
+    
     # Create figure with specific physical dimensions (width, height) in inches
     # 3.5 inches is standard single-column width
-    fig, ax = plt.subplots(figsize=(3.5, 3.2)) 
+    fig, ax = plt.subplots(figsize=(3.3, 3.0)) 
     
     used_model_types = set()
     used_base_models = set()
@@ -139,9 +143,7 @@ def precision_recall_plane(all_model_summaries: List[Dict[str, Any]], output_dir
         color = type_colors.get(model_type, 'tab:gray')
         marker = base_markers.get(base_model, 'o')
         
-        # Adjust marker size (s) for the smaller plot. 
-        # Large star for GPT-OSS, smaller for others.
-        size = 80 if 'gpt-oss' in base_model else 50
+        size = 100 if 'gpt-oss' in base_model else 100
         
         ax.scatter(
             row['Recall'],
@@ -155,6 +157,12 @@ def precision_recall_plane(all_model_summaries: List[Dict[str, Any]], output_dir
             zorder=3
         )
     
+    # Add diagonal line for balanced precision-recall (P=R)
+    ax.plot([0, 1], [0, 1], '-', color='gray', alpha=0.2, linewidth=0.6, zorder=1)
+    ax.annotate('P=R', xy=(0.22, 0.25), 
+                color='gray', alpha=0.5, fontsize=6, 
+                rotation=45, va='bottom', ha='center')
+    
     # Add F1 iso-curves
     for f1 in [0.3, 0.5, 0.7, 0.8, 0.9]:
         recall_range = np.linspace(0.01, 1, 100)
@@ -164,14 +172,10 @@ def precision_recall_plane(all_model_summaries: List[Dict[str, Any]], output_dir
         ax.plot(recall_range[valid], precision_f1[valid],
                 '--', color='gray', alpha=0.4, linewidth=0.8)
         
-        # Label the F1 curve - adjusted position for smaller plot
-        # Find index close to right edge or top edge to place label
-        if f1 >= 0.7:
-            # Place high F1 scores near the top
-            label_idx = np.argmin(np.abs(precision_f1[valid] - 0.95))
-        else:
-            # Place low F1 scores near the right
-            label_idx = np.argmin(np.abs(recall_range[valid] - 0.95))
+        # Label the F1 curve - place all labels near the top (high precision)
+        # For F1=0.3, place at a lower precision to avoid data point overlap
+        target_precision = 0.70 if f1 == 0.3 else 0.95
+        label_idx = np.argmin(np.abs(precision_f1[valid] - target_precision))
             
         if label_idx < len(recall_range[valid]):
             ax.annotate(f'F1={f1}',
@@ -189,11 +193,11 @@ def precision_recall_plane(all_model_summaries: List[Dict[str, Any]], output_dir
     type_handles = []
     type_labels = []
     # Sort to ensure consistent order if desired, or keep dict order
+    # Use square patches for Setup legend to avoid confusion with base model markers
+    from matplotlib.patches import Patch
     for type_name, color in type_colors.items():
         if type_name in used_model_types:
-            type_handles.append(plt.Line2D([0], [0], marker='o', color='w',
-                               markerfacecolor=color, markersize=5,
-                               markeredgecolor='black', linewidth=0))
+            type_handles.append(Patch(facecolor=color, edgecolor='none'))
             type_labels.append(type_name)
     
     base_handles = []
@@ -201,7 +205,7 @@ def precision_recall_plane(all_model_summaries: List[Dict[str, Any]], output_dir
     for base_name, marker in base_markers.items():
         if base_name in used_base_models:
             base_handles.append(plt.Line2D([0], [0], marker=marker, color='w',
-                               markerfacecolor='gray', markersize=5,
+                               markerfacecolor='gray', markersize=6,
                                markeredgecolor='black', linewidth=0))
             display_name = base_model_display_names.get(base_name, base_name)
             base_labels.append(display_name)

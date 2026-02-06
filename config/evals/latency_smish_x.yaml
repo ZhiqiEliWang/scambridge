@@ -1,0 +1,26 @@
+dataset: "smish_x_dataset"
+output_directory: "results/evals/latency/smish_x"
+test: false  # Set to true to limit to small subset for testing
+seed: 42
+
+models:
+  - name: "student-after-fine-tuning (qwen3:0.6b)"
+    llm: "ollama/qwen3_0.6b_psyscam_romance_ephishllm:latest"
+    generation_schema: "scam_classification_reasoning_qwen3"
+    template_name: "pt_based_analytical_classification_prompt" # full system prompt
+    template_params: {}
+    cache_system_prompt: True
+
+  - name: "student-after-fine-tuning (qwen3:1.7b)"
+    llm: "ollama/qwen3_1.7b_psyscam_romance_ephishllm:latest"
+    generation_schema: "scam_classification_reasoning_qwen3"
+    template_name: "pt_based_analytical_classification_prompt" # full system prompt
+    template_params: {}
+    cache_system_prompt: True
+
+  - name: "student-after-fine-tuning (ds_r1:1.5b)"
+    llm: "ollama/ds_r1_1.5b_psyscam_romance_ephishllm:latest"
+    generation_schema: "scam_classification_reasoning_deepseek-r1"
+    template_name: "pt_based_analytical_classification_prompt" # full system prompt
+    template_params: {}
+    cache_system_prompt: True
