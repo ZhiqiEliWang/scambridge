@@ -13,7 +13,7 @@ DATASETS="$1"
 
 # Create a name suffix from datasets (replace commas with underscores, remove v1_mixture_ prefix for brevity)
 NAME_SUFFIX=$(echo "$DATASETS" | sed 's/v1_mixture_//g' | sed 's/,/_/g')
-MODEL_NAME="qwen3_0.6b_${NAME_SUFFIX}"
+MODEL_NAME="qwen3_0.6b_${NAME_SUFFIX}_no_filter"
 
 echo "Training with datasets: $DATASETS"
 echo "Model name: $MODEL_NAME"
@@ -27,7 +27,7 @@ CUDA_VISIBLE_DEVICES=2,3 llamafactory-cli train \
     --finetuning_type lora \
     --template qwen3 \
     --flash_attn auto \
-    --dataset_dir /home/eliwang/scam-detect/data/fine_tuning_data/vanilla_sft_mixture_v1/ \
+    --dataset_dir /home/eliwang/scam-detect/data/fine_tuning_data/distillation_sft_mixture_v1_no_filter/ \
     --dataset "$DATASETS" \
     --cutoff_len 8192 \
     --learning_rate 2e-4 \
