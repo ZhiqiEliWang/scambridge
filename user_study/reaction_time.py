@@ -1,10 +1,13 @@
 """
 Reaction Time Analysis for User Study
-Only Analysis 5 is retained: RT x Confidence interaction.
+Analysis 1: RT changes from baseline to testing.
+Analysis 5: RT x Confidence interaction.
 """
 
 import json
 import os
+import sys
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -12,6 +15,10 @@ import pandas as pd
 import seaborn as sns
 from scipy.stats import (chi2_contingency, f_oneway, pearsonr, spearmanr,
                          ttest_ind, ttest_rel)
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 import config.viz_config as viz_config
 
@@ -99,6 +106,195 @@ def preprocess_rt_data(control_df, plain_df, pt_df):
     print(f"Removed {n_before - n_after} outlier trials ({(n_before-n_after)/n_before*100:.1f}%)")
 
     return combined_df
+
+
+def analysis1_rt_learning(df, plot_dir):
+    """
+    Analysis 1: RT changes from baseline to testing across conditions.
+    Tests whether RT changes differently across groups.
+    """
+    print("\n" + "=" * 60)
+    print("ANALYSIS 1: RT Changes from Baseline to Testing")
+    print("=" * 60)
+
+    os.makedirs(plot_dir, exist_ok=True)
+
+    # Calculate per-subject mean RT for each phase.
+    subject_rt = (
+        df.groupby(["subject", "group", "phase"])["rt_sec"]
+        .agg(["mean", "std", "count"])
+        .reset_index()
+    )
+    subject_rt.columns = ["subject", "group", "phase", "mean_rt", "std_rt", "n_trials"]
+
+    # Pivot for paired comparisons.
+    subject_rt_pivot = (
+        subject_rt.pivot(index=["subject", "group"], columns="phase", values="mean_rt").reset_index()
+    )
+    subject_rt_pivot["rt_change"] = subject_rt_pivot["testing"] - subject_rt_pivot["baseline"]
+    subject_rt_pivot["rt_change_pct"] = (
+        subject_rt_pivot["rt_change"] / subject_rt_pivot["baseline"]
+    ) * 100
+
+    results = {"by_group": {}}
+
+    # Per-group analysis.
+    for group in ["control", "plain", "pt"]:
+        group_data = subject_rt_pivot[subject_rt_pivot["group"] == group].dropna()
+
+        baseline_rt = group_data["baseline"]
+        testing_rt = group_data["testing"]
+        rt_change = group_data["rt_change"]
+
+        t_stat, p_value = ttest_rel(testing_rt, baseline_rt)
+
+        results["by_group"][group] = {
+            "baseline_mean": baseline_rt.mean(),
+            "baseline_std": baseline_rt.std(),
+            "testing_mean": testing_rt.mean(),
+            "testing_std": testing_rt.std(),
+            "change_mean": rt_change.mean(),
+            "change_std": rt_change.std(),
+            "change_pct": rt_change.mean() / baseline_rt.mean() * 100,
+            "t_stat": t_stat,
+            "p_value": p_value,
+            "n": len(group_data),
+        }
+
+        sig = "*" if p_value < 0.05 else ""
+        print(f"\n{group.upper()}:")
+        print(f"  Baseline RT: {baseline_rt.mean():.2f}s +/- {baseline_rt.std():.2f}s")
+        print(f"  Testing RT:  {testing_rt.mean():.2f}s +/- {testing_rt.std():.2f}s")
+        print(f"  Change:      {rt_change.mean():+.2f}s ({rt_change.mean()/baseline_rt.mean()*100:+.1f}%)")
+        print(f"  Paired t-test: t={t_stat:.3f}, p={format_pvalue(p_value)}{sig}")
+
+    # Between-group comparison of RT change.
+    print("\n--- Between-Group Comparison of RT Change ---")
+    control_change = subject_rt_pivot[subject_rt_pivot["group"] == "control"]["rt_change"].dropna()
+    plain_change = subject_rt_pivot[subject_rt_pivot["group"] == "plain"]["rt_change"].dropna()
+    pt_change = subject_rt_pivot[subject_rt_pivot["group"] == "pt"]["rt_change"].dropna()
+
+    f_stat, anova_p = f_oneway(control_change, plain_change, pt_change)
+    results["between_group_anova"] = {"F": f_stat, "p": anova_p}
+    sig = "*" if anova_p < 0.05 else ""
+    print(f"  ANOVA on RT change: F={f_stat:.3f}, p={format_pvalue(anova_p)}{sig}")
+
+    comparisons = [
+        ("control", "plain", control_change, plain_change),
+        ("control", "pt", control_change, pt_change),
+        ("plain", "pt", plain_change, pt_change),
+    ]
+
+    results["pairwise"] = {}
+    for g1, g2, data1, data2 in comparisons:
+        t_stat, p_value = ttest_ind(data1, data2)
+        results["pairwise"][f"{g1}_vs_{g2}"] = {"t": t_stat, "p": p_value}
+        sig = "*" if p_value < 0.05 else ""
+        print(f"  {g1} vs {g2}: t={t_stat:.3f}, p={format_pvalue(p_value)}{sig}")
+
+    # Plot 1: RT by phase and group.
+    fig, ax = plt.subplots(figsize=(5, 4))
+
+    plot_data = []
+    for group in ["control", "plain", "pt"]:
+        for phase in ["baseline", "testing"]:
+            phase_data = subject_rt[(subject_rt["group"] == group) & (subject_rt["phase"] == phase)]
+            plot_data.append(
+                {
+                    "Group": GROUP_LABELS[group],
+                    "Phase": phase.capitalize(),
+                    "RT (s)": phase_data["mean_rt"].mean(),
+                    "SE": phase_data["mean_rt"].std() / np.sqrt(len(phase_data)),
+                }
+            )
+
+    plot_df = pd.DataFrame(plot_data)
+
+    sns.lineplot(
+        data=plot_df,
+        x="Phase",
+        y="RT (s)",
+        hue="Group",
+        marker="o",
+        palette=[GROUP_COLORS[g] for g in ["control", "plain", "pt"]],
+        hue_order=[GROUP_LABELS[g] for g in ["control", "plain", "pt"]],
+        ax=ax,
+    )
+
+    for group in ["control", "plain", "pt"]:
+        group_plot = plot_df[plot_df["Group"] == GROUP_LABELS[group]]
+        ax.errorbar(
+            group_plot["Phase"],
+            group_plot["RT (s)"],
+            yerr=group_plot["SE"],
+            fmt="none",
+            color=GROUP_COLORS[group],
+            capsize=3,
+        )
+
+    ax.set_ylabel("Response Time (s)")
+    ax.set_xlabel("")
+    ax.legend(title="")
+
+    viz_config.save_fig(os.path.join(plot_dir, "rt_by_phase_group.pdf"))
+    plt.close()
+
+    # Plot 2: RT change distribution by group.
+    fig, ax = plt.subplots(figsize=(5, 4))
+
+    change_plot_data = subject_rt_pivot[["group", "rt_change"]].copy()
+    change_plot_data["Group"] = change_plot_data["group"].map(GROUP_LABELS)
+
+    sns.boxplot(
+        data=change_plot_data,
+        x="Group",
+        y="rt_change",
+        order=[GROUP_LABELS[g] for g in ["control", "plain", "pt"]],
+        palette=[GROUP_COLORS[g] for g in ["control", "plain", "pt"]],
+        ax=ax,
+    )
+    ax.axhline(y=0, color="gray", linestyle="--", alpha=0.7)
+    ax.set_ylabel("RT Change (Testing - Baseline) (s)")
+    ax.set_xlabel("")
+
+    viz_config.save_fig(os.path.join(plot_dir, "rt_change_boxplot.pdf"))
+    plt.close()
+
+    # Plot 3: Individual subject trajectories.
+    fig, axes = plt.subplots(1, 3, figsize=(12, 4), sharey=True)
+
+    for idx, group in enumerate(["control", "plain", "pt"]):
+        ax = axes[idx]
+        group_pivot = subject_rt_pivot[subject_rt_pivot["group"] == group].dropna()
+
+        for _, row in group_pivot.iterrows():
+            ax.plot(
+                ["Baseline", "Testing"],
+                [row["baseline"], row["testing"]],
+                color=GROUP_COLORS[group],
+                alpha=0.2,
+                linewidth=0.5,
+            )
+
+        mean_baseline = group_pivot["baseline"].mean()
+        mean_testing = group_pivot["testing"].mean()
+        ax.plot(
+            ["Baseline", "Testing"],
+            [mean_baseline, mean_testing],
+            color=GROUP_COLORS[group],
+            linewidth=3,
+            marker="o",
+            markersize=8,
+        )
+
+        ax.set_title(GROUP_LABELS[group])
+        ax.set_ylabel("RT (s)" if idx == 0 else "")
+
+    plt.tight_layout()
+    viz_config.save_fig(os.path.join(plot_dir, "rt_individual_trajectories.pdf"))
+    plt.close()
+
+    return results
 
 
 def analysis5_rt_confidence(df, plot_dir):
@@ -509,18 +705,24 @@ def main():
     print(f"RT range: {df['rt_sec'].min():.2f}s - {df['rt_sec'].max():.2f}s")
     print(f"RT median: {df['rt_sec'].median():.2f}s")
 
-    # Run analysis 5 only
-    base_dir = "user_study/results/rt_analysis/analysis5_confidence"
-    results5 = analysis5_rt_confidence(df, base_dir)
+    # Run analyses
+    base_dir = "user_study/results/rt_analysis"
+    results1 = analysis1_rt_learning(df, os.path.join(base_dir, "analysis1_learning"))
+    results5 = analysis5_rt_confidence(df, os.path.join(base_dir, "analysis5_confidence"))
 
-    results_path = os.path.join(base_dir, "analysis5_rt_results.json")
+    all_results = {
+        "analysis1_rt_learning": results1,
+        "analysis5_rt_confidence": results5,
+    }
+
+    results_path = os.path.join(base_dir, "all_rt_results.json")
     os.makedirs(base_dir, exist_ok=True)
 
     with open(results_path, "w") as f:
-        json.dump(convert_numpy({"analysis5_rt_confidence": results5}), f, indent=2)
+        json.dump(convert_numpy(all_results), f, indent=2)
 
     print(f"\n{'='*60}")
-    print(f"Analysis 5 results saved to: {results_path}")
+    print(f"All results saved to: {results_path}")
     print(f"{'='*60}")
 
 

@@ -1,3 +1,23 @@
+#!/bin/bash
+
+# Usage: ./qwen3_0.6b_cli.sh dataset1,dataset2,dataset3
+# Example: ./qwen3_0.6b_cli.sh v1_mixture_psyscam,v1_mixture_romance,v1_mixture_ephishllm
+
+if [ -z "$1" ]; then
+    echo "Usage: $0 <dataset_names>"
+    echo "Example: $0 v1_mixture_psyscam,v1_mixture_romance,v1_mixture_ephishllm"
+    exit 1
+fi
+
+DATASETS="$1"
+
+# Create a name suffix from datasets (replace commas with underscores, remove v1_mixture_ prefix for brevity)
+NAME_SUFFIX=$(echo "$DATASETS" | sed 's/v1_mixture_//g' | sed 's/,/_/g')
+MODEL_NAME="qwen3_0.6b_${NAME_SUFFIX}_no_filter"
+
+echo "Training with datasets: $DATASETS"
+echo "Model name: $MODEL_NAME"
+
 export HF_HUB_CACHE="/data/huggingface_cache"
 CUDA_VISIBLE_DEVICES=2,3 llamafactory-cli train \
     --stage sft \
@@ -7,8 +27,8 @@ CUDA_VISIBLE_DEVICES=2,3 llamafactory-cli train \
     --finetuning_type lora \
     --template qwen3 \
     --flash_attn auto \
-    --dataset_dir /home/eliwang/scam-detect/data/fine_tuning_data/distillation_sft_mixture_v1/ \
-    --dataset v1_mixture_psyscam,v1_mixture_romance,v1_mixture_ephishllm \
+    --dataset_dir /home/eliwang/scam-detect/data/fine_tuning_data/distillation_sft_mixture_v1_no_filter/ \
+    --dataset "$DATASETS" \
     --cutoff_len 8192 \
     --learning_rate 2e-4 \
     --num_train_epochs 4.0 \
@@ -23,7 +43,7 @@ CUDA_VISIBLE_DEVICES=2,3 llamafactory-cli train \
     --packing False \
     --enable_thinking True \
     --report_to wandb \
-    --output_dir llama_factory_saves/Qwen3-0.6B-Thinking/lora/qwen3_0.6b_v1_mixture \
+    --output_dir "llama_factory_saves/Qwen3-0.6B-Thinking/lora/${MODEL_NAME}" \
     --bf16 True \
     --plot_loss True \
     --trust_remote_code True \
@@ -39,31 +59,31 @@ CUDA_VISIBLE_DEVICES=2,3 llamafactory-cli train \
     --eval_strategy epoch \
     --load_best_model_at_end True \
     --per_device_eval_batch_size 4 \
-    --run_name qwen3_0.6b_v1_mixture
+    --run_name "$MODEL_NAME"
 
 CUDA_VISIBLE_DEVICES=2,3 llamafactory-cli export \
     --model_name_or_path Qwen/Qwen3-0.6B \
-    --adapter_name_or_path llama_factory_saves/Qwen3-0.6B-Thinking/lora/qwen3_0.6b_v1_mixture \
+    --adapter_name_or_path "llama_factory_saves/Qwen3-0.6B-Thinking/lora/${MODEL_NAME}" \
     --template qwen3 \
-    --export_dir /data/ollama_ft_models/qwen3_0.6b_v1_mixture \
+    --export_dir "/data/ollama_ft_models/${MODEL_NAME}" \
     --export_size 1 \
     --export_device cpu \
     --export_legacy_format False \
     --trust_remote_code True
 
-mkdir -p /data/ollama_ft_models/qwen3_0.6b_v1_mixture/gguf
+mkdir -p "/data/ollama_ft_models/${MODEL_NAME}/gguf"
 
 python llama.cpp/convert_hf_to_gguf.py \
-    --outfile /data/ollama_ft_models/qwen3_0.6b_v1_mixture/gguf/model.gguf \
+    --outfile "/data/ollama_ft_models/${MODEL_NAME}/gguf/model.gguf" \
     --outtype bf16 \
-    /data/ollama_ft_models/qwen3_0.6b_v1_mixture
+    "/data/ollama_ft_models/${MODEL_NAME}"
 
 # remove the saved model (only keep the gguf file)
 rm -rf llama_factory_saves/Qwen3-0.6B-Thinking
 
 # write the Modelfile
-cp train_detector/fine_tuning_scripts/qwen3_Modelfile_full_system_prompt /data/ollama_ft_models/qwen3_0.6b_v1_mixture/gguf/Modelfile
+cp train_detector/fine_tuning_scripts/qwen3_Modelfile_full_system_prompt "/data/ollama_ft_models/${MODEL_NAME}/gguf/Modelfile"
 
 # load to ollama
-cd /data/ollama_ft_models/qwen3_0.6b_v1_mixture/gguf
-ollama create qwen3_0.6b_v1_mixture -f Modelfile
+cd "/data/ollama_ft_models/${MODEL_NAME}/gguf"
+ollama create "$MODEL_NAME" -f Modelfile
