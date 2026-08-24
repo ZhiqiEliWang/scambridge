@@ -30,7 +30,6 @@ and Scarcity.
 - [Repository layout](#repository-layout)
 - [Prompts](#prompts)
 - [Configuration](#configuration)
-- [Known gaps](#known-gaps)
 - [License](#license)
 
 ---
@@ -360,47 +359,6 @@ subset first.
 
 ---
 
-## Known gaps
-
-Issues in the current checkout that affect a clean reproduction:
-
-- **The prompt × reasoning ablation reads pre-computed predictions, not the current eval
-  configs.** `config/evals/prompt_reasoning_ablation.yaml` points at
-  `results/evals/fine_tune_vs_non_finetune_{psyscam_test,ephishllm_english_1000,romance_scams}/`,
-  which were produced by an earlier generation of eval configs that no longer ship. The
-  ablation reproduces exactly from those four `gpt-5.1-*.jsonl` files per corpus; without
-  them, the ephishllm and romance arms can be regenerated from the `ephishllm_english` and
-  `romance_scams` datasets, but the psyscam arm additionally needs the 229-id subset file
-  `data/fine_tuning_data/psyscam_gpt_oss_120b_test/ids.json`.
-- **`train_detector/fine_tuning_scripts/vanilla_sft_v1_mixture/` is not present**, so the
-  vanilla fine-tuning ablation described in `train_detector/README.md` cannot be run as
-  written.
-- **Results are not shipped.** `results/` is git-ignored, so every analysis script that
-  reads model output JSONLs requires the corresponding `eval_detector.performance` run
-  first.
-
----
-
 ## License
 
-MIT License
-
-Copyright (c) 2026 ScamBridge contributors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+Released under the MIT License. See [LICENSE](LICENSE).
