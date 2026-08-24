@@ -24,7 +24,6 @@ and Scarcity.
 - [Pipeline overview](#pipeline-overview)
 - [Setup](#setup)
 - [Data](#data)
-- [Models](#models)
 - [Reproducing the paper results](#reproducing-the-paper-results)
 - [Training from scratch](#training-from-scratch)
 - [Repository layout](#repository-layout)
@@ -45,9 +44,9 @@ and Scarcity.
 | 5. Explainer eval | Generated explanations are scored for faithfulness and quality | `eval_explainer/` |
 | 6. User study | Human accuracy, reaction time, and questionnaire analyses | `user_study/` |
 
-Stages 4–6 depend on the artifacts produced by earlier stages. If you only want to
-reproduce the *evaluation* numbers, use the released fine-tuned models (see
-[Models](#models)) and start at stage 4.
+Stages 4–6 depend on the artifacts produced by earlier stages. To reproduce only the
+*evaluation* numbers, start at stage 4 with the fine-tuned models already registered in
+Ollama under the tags the eval configs expect (e.g. `ollama/qwen3_0.6b_psyscam:latest`).
 
 ---
 
@@ -146,34 +145,6 @@ User-study data (participant responses, stimuli) is available on request at:
 <https://drive.google.com/drive/folders/1u8z3V9TVIfZsksY1VcKL3ZLiFxbK_g-p?usp=sharing>
 
 Unpack it into `user_study/user_study_data/`, which is where the analysis scripts read from.
-
----
-
-## Models
-
-The fine-tuned detector and explainer models are published here:
-
-<https://hf.co/collections/ZhiqiEliWang/spade>
-
-The evaluation configs address models by their **Ollama tag** (for example
-`ollama/qwen3_0.6b_psyscam:latest`, `ollama/qwen3_1.7b_psyscam_romance_ephishllm:latest`).
-After downloading a model, register it with Ollama using the tag the config expects:
-
-```bash
-ollama create qwen3_0.6b_psyscam -f <path-to-Modelfile>
-ollama list   # confirm the tag matches the config
-```
-
-Non-fine-tuned baselines are pulled directly, e.g.:
-
-```bash
-ollama pull qwen3:0.6b-fp16
-ollama pull qwen3:1.7b-fp16
-ollama pull deepseek-r1:1.5b-qwen-distill-fp16
-ollama pull gemma3:1b-it-fp16
-ollama pull llama3.2:1b-instruct-fp16
-ollama pull gpt-oss:120b    # teacher
-```
 
 ---
 
