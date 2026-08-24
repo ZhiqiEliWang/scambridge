@@ -72,7 +72,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 echo "================================================"
-echo "  SPADE Project Setup Script"
+echo "  ScamBridge Project Setup Script"
 echo "================================================"
 echo ""
 
