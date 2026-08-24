@@ -7,6 +7,8 @@ import seaborn as sns
 import config.viz_config as viz_config
 viz_config.set_paper_style()
 
+SCAMBRIDGE_SETUP = 'ScamBridge (Ours)'
+
 # --- CONFIGURATION FOR SINGLE COLUMN PAPER ---
 # Adjust standard parameters to fit a ~3.5 inch column width
 plt.rcParams.update({
@@ -27,7 +29,7 @@ MODEL_TYPE_ORDER = [
     'gpt-oss-120b',
     'Zero-Shot',
     'Helpful Assistant',
-    'SPADE (Ours)',
+    SCAMBRIDGE_SETUP,
     
 ]
 
@@ -74,7 +76,7 @@ def parse_experiment_name(name: str) -> Tuple[str, str]:
     elif 'after-fine-tuning-ood' in prefix or 'ood' in prefix:
         model_type = 'After Fine-tuning (OOD)'
     elif 'after-fine-tuning-id' in prefix or ('after' in prefix and 'id' in prefix):
-        model_type = 'SPADE (Ours)'
+        model_type = SCAMBRIDGE_SETUP
     else:
         # Fallback for unknown types
         model_type = 'Other'
@@ -102,7 +104,7 @@ def precision_recall_plane(all_model_summaries: List[Dict[str, Any]], output_dir
         model_type, base_model = parse_experiment_name(name)
         
         # Skip unwanted types
-        if model_type in skip_types:
+        if model_type == 'Other' or model_type in skip_types:
             continue
         
         rows.append({
@@ -198,7 +200,7 @@ def precision_recall_plane(all_model_summaries: List[Dict[str, Any]], output_dir
     for type_name, color in type_colors.items():
         if type_name in used_model_types:
             type_handles.append(Patch(facecolor=color, edgecolor='none'))
-            type_labels.append(type_name)
+            type_labels.append(viz_config.format_brand_label(type_name))
     
     base_handles = []
     base_labels = []
@@ -218,6 +220,7 @@ def precision_recall_plane(all_model_summaries: List[Dict[str, Any]], output_dir
                           labelspacing=0.3,
                           borderpad=0.4,
                           framealpha=0.9)
+        viz_config.style_brand_texts(legend1.get_texts())
         ax.add_artist(legend1)
     
     if base_handles:

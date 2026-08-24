@@ -29,40 +29,27 @@ import numpy as np
 
 from llm_query.utils import mkdir_p
 
-# Configure matplotlib for academic paper style
+import config.viz_config as viz_config
+
+# Shared paper style; constrained_layout off because these figures call
+# plt.tight_layout() themselves.
+viz_config.set_paper_style(constrained_layout=False)
+
+# Figure-specific deviations from the shared config.
 plt.rcParams.update({
-    # Font settings
-    'font.family': 'serif',
-    'font.serif': ['Times New Roman', 'Times', 'DejaVu Serif'],
-    'font.size': 10,
     'axes.titlesize': 11,
-    'axes.labelsize': 10,
     'xtick.labelsize': 9,
     'ytick.labelsize': 9,
     'legend.fontsize': 9,
-    
-    # Figure settings
     'figure.dpi': 300,
     'savefig.dpi': 300,
-    'savefig.bbox': 'tight',
-    'savefig.pad_inches': 0.05,
-    
-    # Line and edge settings
     'axes.linewidth': 0.8,
     'grid.linewidth': 0.5,
     'lines.linewidth': 1.0,
-    
     # Remove top and right spines for cleaner look
     'axes.spines.top': False,
     'axes.spines.right': False,
-    
-    # PDF settings
-    'pdf.fonttype': 42,  # TrueType fonts for better compatibility
-    'ps.fonttype': 42,
 })
-
-sns.set_context("paper", font_scale=1.1)
-sns.set_style("ticks")
 
 def load_model_results(file_path: str) -> List[Dict[str, Any]]:
     """
@@ -277,7 +264,7 @@ def plot_ablation_grid(all_results: List[Dict[str, Any]], output_dir: str, metri
         # Save plot
         output_file = Path(output_dir) / f"ablation_grid_{config_name}_{metric}.pdf"
         mkdir_p(Path(output_dir))
-        plt.savefig(output_file, format='pdf', bbox_inches='tight')
+        viz_config.save_fig(output_file)
         print(f"✓ Saved plot: {output_file}")
         
         plt.close()
@@ -410,7 +397,7 @@ def plot_comparison_across_datasets(all_results: List[Dict[str, Any]], output_di
     plt.tight_layout()
     
     output_file = Path(output_dir) / "ablation_comparison_across_datasets.pdf"
-    plt.savefig(output_file, format='pdf', bbox_inches='tight')
+    viz_config.save_fig(output_file)
     print(f"✓ Saved comparison plot: {output_file}")
     
     plt.close()

@@ -84,6 +84,21 @@ bash main_exp_scripts/loo_eval.sh
 python -m eval_detector.pt_correctness
 ```
 
+### User Study
+
+Accuracy, reaction-time, and questionnaire analyses:
+```bash
+python -m user_study.user_study_results
+python -m user_study.reaction_time
+```
+
+Performance across participant characteristics (age, education, baseline proficiency):
+```bash
+python -m user_study.performance_characteristics.performance_characteristics_analysis
+```
+See `user_study/performance_characteristics/README.md` for the plot-only path and
+the secondary re-analyses.
+
 ### Fine-tuning
 
 Prepare distillation datasets and run fine-tuning scripts in `train_detector/fine_tuning_scripts/` and `train_explainer/`.

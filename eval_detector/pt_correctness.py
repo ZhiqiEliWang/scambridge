@@ -423,8 +423,8 @@ def format_model_name(name: str) -> str:
     prefix_mappings = {
         "teacher-model": "Teacher",
         "student-b4-fine-tuning": "Zero-Shot",  
-        "student-after-fine-tuning-ID-mixture": "SPADE(ID)",
-        "student-after-fine-tuning-OOD": "SPADE(OOD)",
+        "student-after-fine-tuning-ID-mixture": "ScamBridge(ID)",
+        "student-after-fine-tuning-OOD": "ScamBridge(OOD)",
         "gpt-5.1-reasoning-pt": "GPT-5.1 (+PT)",
         "gpt-5.1-no-reasoning-pt": "GPT-5.1 (Vanilla)",
     }  
@@ -447,13 +447,13 @@ def format_model_name(name: str) -> str:
 def get_model_prefix(display_name: str) -> str:
     """
     Extract the prefix (group) from a formatted model name.
-    Splits on the last ' (' to handle prefixes that contain parentheses (e.g., "SPADE(ID)").
+    Splits on the last ' (' to handle prefixes that contain parentheses (e.g., "ScamBridge(ID)").
     
     Args:
-        display_name: Formatted model name (e.g., "SPADE(ID) (Qwen3 0.6B)")
+        display_name: Formatted model name (e.g., "ScamBridge(ID) (Qwen3 0.6B)")
     
     Returns:
-        The prefix part (e.g., "SPADE(ID)")
+        The prefix part (e.g., "ScamBridge(ID)")
     """
     idx = display_name.rfind(" (")
     if idx != -1:
@@ -511,7 +511,13 @@ def create_f1_comparison_plot(
     ax.set_ylabel("Score", fontsize=11)
     ax.set_xlabel("Model", fontsize=11)
     ax.set_xticks(x)
-    ax.set_xticklabels(display_names, rotation=45, ha="right", fontsize=11)
+    tick_labels = ax.set_xticklabels(
+        [viz_config.format_brand_label(name) for name in display_names],
+        rotation=45,
+        ha="right",
+        fontsize=11,
+    )
+    viz_config.style_brand_texts(tick_labels)
     ax.legend(loc="upper right", fontsize=11)
     ax.set_ylim(0, 1.0)
     
@@ -569,7 +575,7 @@ def create_grouped_f1_comparison_plot(
     
     # Define model sizes and training conditions order
     student_models = ["Qwen3 0.6B", "Qwen3 1.7B", "DS R1 1.5B"]
-    student_conditions = ["Zero-Shot", "SPADE(ID)", "SPADE(OOD)"]
+    student_conditions = ["Zero-Shot", "ScamBridge(ID)", "ScamBridge(OOD)"]
     
     # Build lookup: (model_size, training_condition) -> metric value
     data_lookup = {}
@@ -628,12 +634,17 @@ def create_grouped_f1_comparison_plot(
     ax.set_xticklabels(["GPT-OSS 120B"] + student_models, fontsize=12)
     ax.tick_params(axis='y', labelsize=12)
     # Single-row legend
-    all_legend_labels = ["Teacher", "Zero-Shot", "SPADE(ID)", "SPADE(OOD)"]
+    all_legend_labels = ["Teacher", "Zero-Shot", "ScamBridge(ID)", "ScamBridge(OOD)"]
     handles, labels = ax.get_legend_handles_labels()
     label_to_handle = {lbl: h for h, lbl in zip(handles, labels)}
     legend_handles = [label_to_handle[l] for l in all_legend_labels if l in label_to_handle]
-    legend_labels = [l for l in all_legend_labels if l in label_to_handle]
-    ax.legend(legend_handles, legend_labels, loc="upper center", bbox_to_anchor=(0.5, 1.18), ncol=len(legend_handles), fontsize=11, frameon=True, columnspacing=0.8, handletextpad=0.4)
+    legend_labels = [
+        viz_config.format_brand_label(label)
+        for label in all_legend_labels
+        if label in label_to_handle
+    ]
+    legend = ax.legend(legend_handles, legend_labels, loc="upper center", bbox_to_anchor=(0.5, 1.18), ncol=len(legend_handles), fontsize=11, frameon=True, columnspacing=0.8, handletextpad=0.4)
+    viz_config.style_brand_texts(legend.get_texts())
     ax.set_ylim(0, 1.0)
     
     for bars in all_bars:
@@ -692,7 +703,10 @@ def create_per_pt_heatmap(
         row = {pt_short_names[pt]: model_metrics["per_pt"][pt]["f1"] for pt in PT_NAMES}
         data.append(row)
     
-    df = pd.DataFrame(data, index=display_names)
+    df = pd.DataFrame(
+        data,
+        index=[viz_config.format_brand_label(name) for name in display_names],
+    )
     
     fig, ax = plt.subplots(figsize=(12, max(6, len(model_names) * 0.6)))
     
@@ -711,7 +725,8 @@ def create_per_pt_heatmap(
     ax.set_xlabel("Psychological Technique", fontsize=11)
     ax.set_ylabel("Model", fontsize=11)
     plt.xticks(rotation=45, ha="right", fontsize=9)
-    plt.yticks(fontsize=9)
+    ytick_labels = plt.yticks(fontsize=9)[1]
+    viz_config.style_brand_texts(ytick_labels)
     
     output_path = output_dir / "pt_correctness_heatmap.pdf"
     viz_config.save_fig(output_path)
@@ -846,4 +861,3 @@ def main(cfg: DictConfig):
 
 if __name__ == "__main__":
     main()
-

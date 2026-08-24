@@ -681,8 +681,8 @@ def rq4_explaination_preference(control_df, plain_df, pt_df, plot_dir):
             'n': len(group_data)
         }
     
-    # Plot 1: Overall preference distribution
-    fig, ax = plt.subplots()
+    # Overall preference distribution
+    fig, ax = plt.subplots(figsize=(3.3, 1.8))
     
     overall_plot_data = pd.DataFrame({
         'Preference': preference_order,
@@ -703,64 +703,6 @@ def rq4_explaination_preference(control_df, plain_df, pt_df, plot_dir):
         ax.get_legend().remove()
     
     viz_config.save_fig(os.path.join(plot_dir, 'preference_overall.pdf'))
-    plt.close()
-    
-    # Plot 2: Preference by assigned group
-    fig, ax = plt.subplots(figsize=(8, 5))
-    
-    plot_data = []
-    for group in group_names:
-        group_data = pref_results_df[pref_results_df['group'] == group]
-        group_counts = group_data['preference'].value_counts()
-        for pref in preference_order:
-            plot_data.append({
-                'Assigned Group': group_labels[group],
-                'Preference': pref,
-                'Count': group_counts.get(pref, 0)
-            })
-    
-    plot_df = pd.DataFrame(plot_data)
-    
-    sns.barplot(data=plot_df, x='Assigned Group', y='Count', hue='Preference',
-                palette=[GROUP_COLORS[p.lower()] for p in preference_order],
-                hue_order=preference_order, saturation=1, ax=ax)
-    
-    ax.set_ylabel('Count')
-    ax.set_xlabel('Assigned Group')
-    ax.legend(title='Preference')
-    
-    viz_config.save_fig(os.path.join(plot_dir, 'preference_by_group.pdf'))
-    plt.close()
-    
-    # Plot 3: Percentage stacked bar by group
-    fig, ax = plt.subplots(figsize=(8, 5))
-    
-    stacked_data = []
-    for group in group_names:
-        group_data = pref_results_df[pref_results_df['group'] == group]
-        group_pcts = group_data['preference'].value_counts(normalize=True) * 100
-        for pref in preference_order:
-            stacked_data.append({
-                'Group': group_labels[group],
-                'Preference': pref,
-                'Percentage': group_pcts.get(pref, 0)
-            })
-    stacked_df = pd.DataFrame(stacked_data)
-    
-    stacked_df = stacked_df.pivot(index='Group', columns='Preference', values='Percentage')
-    stacked_df = stacked_df[preference_order]
-    stacked_df = stacked_df.reindex([group_labels[g] for g in group_names])
-    
-    stacked_df.plot(kind='bar', stacked=True, ax=ax, width=0.6,
-                    color=[GROUP_COLORS[p.lower()] for p in preference_order])
-    
-    ax.set_ylabel('Percentage (%)')
-    ax.set_xlabel('Assigned Group')
-    ax.set_xticklabels([group_labels[g] for g in group_names], rotation=0)
-    ax.legend(title='Preference')
-    ax.set_ylim(0, 100)
-    
-    viz_config.save_fig(os.path.join(plot_dir, 'preference_by_group_pct.pdf'))
     plt.close()
     
     # Save results

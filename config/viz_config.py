@@ -1,10 +1,61 @@
+import re
+from pathlib import Path
+
+import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-def set_paper_style(use_latex=False):
+
+LATEX_SCAMBRIDGE = r"\textsc{ScamBridge}"
+
+
+def format_brand_label(label):
+    """Render the project name with the same small-caps styling as LaTeX."""
+    if LATEX_SCAMBRIDGE in label:
+        return label
+    return re.sub(
+        r"(?<![A-Za-z])(?:SPADE|ScamBridge)(?![A-Za-z])",
+        lambda _match: LATEX_SCAMBRIDGE,
+        label,
+    )
+
+
+def style_brand_texts(texts):
+    """Use LaTeX only for labels containing the small-caps project name."""
+    for text in texts:
+        if LATEX_SCAMBRIDGE in text.get_text():
+            text.set_usetex(True)
+
+
+# URW Nimbus Roman is metrically compatible with Times New Roman. Registering it
+# keeps figures in the paper font on machines where Times New Roman is absent;
+# where Times New Roman is installed the list below prefers it.
+_NIMBUS_DIR = Path("/usr/share/fonts/opentype/urw-base35")
+_NIMBUS_FILES = (
+    "NimbusRoman-Regular.otf",
+    "NimbusRoman-Bold.otf",
+    "NimbusRoman-Italic.otf",
+    "NimbusRoman-BoldItalic.otf",
+)
+
+
+def _serif_stack():
+    stack = ['Times New Roman', 'Times', 'DejaVu Serif', 'serif']
+    if all((_NIMBUS_DIR / name).exists() for name in _NIMBUS_FILES):
+        for name in _NIMBUS_FILES:
+            fm.fontManager.addfont(_NIMBUS_DIR / name)
+        stack.insert(2, 'Nimbus Roman')
+    return stack
+
+
+def set_paper_style(use_latex=False, constrained_layout=True):
     """
     Sets the plot style to match USENIX two-column 10pt papers.
     Call this function at the top of your scripts.
+
+    Pass constrained_layout=False in scripts that place axes themselves with
+    tight_layout() or subplots_adjust(); matplotlib ignores those calls while
+    constrained layout is active.
     """
     sns.set_theme(style="whitegrid", context="paper")
 
@@ -16,42 +67,55 @@ def set_paper_style(use_latex=False):
     params = {
         # --- LaTeX & Font Integration ---
         'text.usetex': use_latex,
+        'text.latex.preamble': r'\usepackage{newtxtext,newtxmath}',
         'font.family': 'serif',         # Match paper font
-        'font.serif': ['Times New Roman', 'Times', 'DejaVu Serif', 'serif'], 
+        'font.serif': _serif_stack(),
         'mathtext.fontset': 'stix',
-        
+
         # --- Font Sizes (Matches 10pt paper) ---
         'font.size': 10,
         'axes.labelsize': 10,
         'axes.titlesize': 10,
-        'xtick.labelsize': 8,           
+        'xtick.labelsize': 8,
         'ytick.labelsize': 8,
         'legend.fontsize': 8,
 
         # --- Figure Layout ---
         'figure.figsize': [width_inch, height_inch],
-        'figure.constrained_layout.use': True,
+        'figure.constrained_layout.use': constrained_layout,
         # --- Line Styles ---
         'lines.linewidth': 1.5,         # Thicker lines for visibility
         'lines.markersize': 4,
         'grid.alpha': 0.3,              # Light grid lines
+
+        # --- Camera-ready output ---
+        'pdf.fonttype': 42,             # embed TrueType, not Type-3
+        'ps.fonttype': 42,
+        'axes.unicode_minus': False,
     }
 
     sns.set_palette("colorblind")
-    
-    
+
     plt.rcParams.update(params)
 
-def save_fig(filename):
+
+def save_fig(filename, fig=None, **kwargs):
     """
-    Standardized saving helper. 
-    Ensures vector format (PDF) and removes whitespace.
+    Standardized saving helper.
+
+    Format is taken from the file extension (PDF when there is none), so the
+    same helper serves vector figures and the raster copies some scripts also
+    emit. Pass fig to save a specific figure rather than the current one, which
+    matters when a script keeps several figures open. Extra keyword arguments
+    are passed through to savefig.
     """
-        
-    plt.savefig(
-        filename, 
-        format='pdf', 
-        bbox_inches='tight', 
-        pad_inches=0.02,     
-    )
+    suffix = Path(filename).suffix.lstrip('.').lower()
+    opts = {
+        'format': suffix or 'pdf',
+        'bbox_inches': 'tight',
+        'pad_inches': 0.02,
+    }
+    opts.update(kwargs)
+
+    (fig or plt).savefig(filename, **opts)
     print(f"Saved figure: {filename}")
