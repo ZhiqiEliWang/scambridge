@@ -12,7 +12,7 @@ An LLM-based system for detecting and explaining psychological techniques (PTs) 
 
 ### Installation
 
-Run the setup script to clone dependencies and create the conda environment:
+Run the setup script to clone dependencies and create conda environments:
 
 ```bash
 bash setup.sh
@@ -21,12 +21,25 @@ bash setup.sh
 This will:
 1. Clone the [llama.cpp](https://github.com/ggml-org/llama.cpp) repository
 2. Create a conda environment named `scam` from `environment.yml`
+3. Create a conda environment named `explainer_metrics` from `environment.explainer_metrics.yml`
 
-### Activate Environment
+Optional flags:
+- `--recreate-env` recreates existing conda environments
+- `--skip-metrics-env` skips the `explainer_metrics` environment
+
+### Activate Environments
 
 ```bash
 conda activate scam
 ```
+
+For explainer metrics (used by `eval_explainer/run_metrics.py` and Phase 2 of `eval_explainer/run_pipeline.sh`):
+
+```bash
+conda activate explainer_metrics
+```
+
+`eval_explainer/run_metrics.py` expects an AlignScore checkpoint (`AlignScore-large.ckpt`). Download it from the AlignScore release and update `ckpt_path` in `eval_explainer/run_metrics.py` for your local path.
 
 ### Install LLaMA-Factory
 
@@ -48,7 +61,7 @@ This repository is organized by pipeline stage: data prep, querying/generation, 
 
 ```
 spade/
-├── config/               # Hydra/YAML configs for querying, training, evals, and baselines
+├── config/               # Hydra/YAML configs for querying, training, and evaluation
 ├── data/                 # Dataset loaders and dataset conversion/cleanup utilities
 ├── llm_query/            # Main inference/query pipeline, prompt templates, and response handlers
 ├── train_detector/       # Detector distillation/teacher inference + fine-tuning scripts
@@ -56,12 +69,30 @@ spade/
 ├── eval_detector/        # Detector metrics, plots, and ablation/performance evaluation scripts
 ├── eval_explainer/       # Explainer generation + metric/evaluation pipeline
 ├── main_exp_scripts/     # Paper-oriented experiment driver scripts (e.g., LOO pipeline)
-├── exp_utility_scripts/  # One-off experiment helper scripts
 ├── user_study/           # User-study scripts and study artifacts
 ├── temp/                 # Temporary intermediate outputs (JSONL artifacts)
-├── environment.yml       # Conda environment definition
+├── environment.yml       # Main conda environment definition (`scam`)
+├── environment.explainer_metrics.yml  # Reproducible metrics environment (`explainer_metrics`)
 └── setup.sh              # Environment/bootstrap setup script
 ```
+
+## Models and Data
+
+Models used in the experiments are in this Hugging Face collection:
+
+https://hf.co/collections/ZhiqiEliWang/spade
+
+To port a model to Ollama, download the model files and run:
+
+```bash
+sh load_model.sh
+```
+
+User study data is available at:
+
+https://drive.google.com/drive/folders/1u8z3V9TVIfZsksY1VcKL3ZLiFxbK_g-p?usp=sharing
+
+Access to this drive will be granted upon request.
 
 ## Usage
 To reproduce key results from the paper, use the following entry points:
@@ -108,7 +139,6 @@ Prepare distillation datasets and run fine-tuning scripts in `train_detector/fin
 Configuration files are organized under `config/`:
 - `config/llm_query/` for inference/query tasks
 - `config/evals/` for evaluation runs
-- `config/non_llm_baseline/` for traditional baseline methods
 
 Edit YAML files to customize:
 - Model selection
@@ -116,6 +146,35 @@ Edit YAML files to customize:
 - Data sources
 - Output paths
 
+## Prompts
+
+Here's the list of prompts, and where they live in the repository:
+
+- Fraud-R1 Prompt: [`eval_detector/evaluation_prompt_templates.py`](eval_detector/evaluation_prompt_templates.py) defines `get_fraud_r1_helpful_assistance_prompt`, the one used in all Fraud-R1 experiments.
+- Full SPADE detector prompt: [`eval_detector/evaluation_prompt_templates.py`](eval_detector/evaluation_prompt_templates.py) defines `get_pt_based_analytical_classification_prompt`.
+- Zero-shot Prompt: [`eval_detector/evaluation_prompt_templates.py`](eval_detector/evaluation_prompt_templates.py) defines `get_simple_classification_prompt`.
+- Scam Legitimization for Balanced Datasets: [`llm_query/templates.py`](llm_query/templates.py) defines `apply_scam_to_ham_template`.
+
 ## License
 
-[Add your license here]
+MIT License
+
+Copyright (c) 2026 SPADE contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

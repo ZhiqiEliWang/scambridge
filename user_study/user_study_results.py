@@ -9,6 +9,7 @@ import seaborn as sns
 from copy import deepcopy
 
 import config.viz_config as viz_config
+from user_study.pre_post_accuracy_analysis import modeling_pre_train_acc
 
 viz_config.set_paper_style()
 
@@ -140,7 +141,6 @@ def rq1_accuracy(control_df, plain_df, pt_df, demographic_dict, plot_dir):
                   f"testing={vals['testing_mean']:.3f}±{vals['testing_std']:.3f}, "
                   f"t={vals['t_stat']:.3f}, p={vals['p_value']:.4f}{sig}")
 
-    
     # Create output directory if it doesn't exist
     os.makedirs(plot_dir, exist_ok=True)
     
@@ -554,8 +554,8 @@ def rq3_usefullness_and_trust(control_df, plain_df, pt_df, plot_dir):
     return all_results
 
 
-def rq4_explaination_preference(control_df, plain_df, pt_df, plot_dir):
-    """Analyze user preferences for explanation types (RQ4)"""
+def rq3_explaination_preference(control_df, plain_df, pt_df, plot_dir):
+    """Analyze user preferences for explanation types (RQ3)"""
     from scipy.stats import chisquare, chi2_contingency
     control_df = deepcopy(control_df)
     plain_df = deepcopy(plain_df)
@@ -706,7 +706,7 @@ def rq4_explaination_preference(control_df, plain_df, pt_df, plot_dir):
     plt.close()
     
     # Save results
-    results_path = os.path.join(plot_dir, 'rq4_results.json')
+    results_path = os.path.join(plot_dir, 'RQ3_results.json')
     with open(results_path, 'w') as f:
         json.dump(all_results, f, indent=2)
     print(f"\nSaved results to: {results_path}")
@@ -800,13 +800,17 @@ def main():
     print("="*100)
     rq1_accuracy(control_df, plain_df, pt_df, demographic_dict, "user_study/results/rq1/")
     print("="*100)
+    print("Modeling Pre-Train vs Post-Train Accuracy")
+    print("="*100)
+    modeling_pre_train_acc(control_df, plain_df, pt_df, "user_study/results/modeling_pre_train_acc/")
+    print("="*100)
     print("RQ3 Usefulness and Trust")
     print("="*100)
     rq3_usefullness_and_trust(control_df, plain_df, pt_df, "user_study/results/rq3/")
     print("="*100)
-    print("RQ4 Explanation Preference")
+    print("RQ3 Explanation Preference")
     print("="*100)
-    rq4_explaination_preference(control_df, plain_df, pt_df, "user_study/results/rq4/")
+    rq3_explaination_preference(control_df, plain_df, pt_df, "user_study/results/rq3/")
 
 
 if __name__ == "__main__":

@@ -4,11 +4,11 @@ python -m data.utils.load_and_save_ephishllm
 python -m data.utils.load_and_save_psyscam_hybrid
 
 #STEP 2: teacher inference
-python -m train_detector.teacher_inference --input_file "data/eval_datasets/psyscam_hybrid_1458/train_detector.jsonl" --output_file "temp/psyscam_teacher_output.jsonl" --model "ollama/gpt-oss:120b" --generation_schema "scam_classification_reasoning" --cache_system_prompt --output_dir "data/fine_tuning_data/distillation_sft_mixture_v1/psyscam" --ds_name "v1_mixture_psyscam" --filter_correct_only
+python -m train_detector.teacher_inference --input_file "data/eval_datasets/psyscam_hybrid_1458/train.jsonl" --output_file "temp/psyscam_teacher_output.jsonl" --model "ollama/gpt-oss:120b" --generation_schema "scam_classification_reasoning" --cache_system_prompt --output_dir "data/fine_tuning_data/distillation_sft_mixture_v1/psyscam" --ds_name "v1_mixture_psyscam" --filter_correct_only
 
-python -m train_detector.teacher_inference --input_file "data/eval_datasets/ephishllm_english_1000/train_detector.jsonl" --output_file "temp/ephishllm_teacher_output.jsonl" --model "ollama/gpt-oss:120b" --generation_schema "scam_classification_reasoning" --cache_system_prompt --output_dir "data/fine_tuning_data/distillation_sft_mixture_v1/ephishllm" --ds_name "v1_mixture_ephishllm" --filter_correct_only
+python -m train_detector.teacher_inference --input_file "data/eval_datasets/ephishllm_english_1000/train.jsonl" --output_file "temp/ephishllm_teacher_output.jsonl" --model "ollama/gpt-oss:120b" --generation_schema "scam_classification_reasoning" --cache_system_prompt --output_dir "data/fine_tuning_data/distillation_sft_mixture_v1/ephishllm" --ds_name "v1_mixture_ephishllm" --filter_correct_only
 
-python -m train_detector.teacher_inference --input_file "data/eval_datasets/romance_scams_1000/train_detector.jsonl" --output_file "temp/romance_teacher_output.jsonl" --model "ollama/gpt-oss:120b" --generation_schema "scam_classification_reasoning" --cache_system_prompt --output_dir "data/fine_tuning_data/distillation_sft_mixture_v1/romance" --ds_name "v1_mixture_romance" --filter_correct_only
+python -m train_detector.teacher_inference --input_file "data/eval_datasets/romance_scams_1000/train.jsonl" --output_file "temp/romance_teacher_output.jsonl" --model "ollama/gpt-oss:120b" --generation_schema "scam_classification_reasoning" --cache_system_prompt --output_dir "data/fine_tuning_data/distillation_sft_mixture_v1/romance" --ds_name "v1_mixture_romance" --filter_correct_only
 
 #STEP 3: Manually update the dataset_info.json to place all three files
 

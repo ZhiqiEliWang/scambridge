@@ -1,69 +1,81 @@
-export HF_HUB_CACHE="/data/huggingface_cache"
-CUDA_VISIBLE_DEVICES=2,3 llamafactory-cli train \
-    --stage sft \
-    --do_train True \
-    --model_name_or_path meta-llama/Llama-3.2-1B-Instruct \
-    --preprocessing_num_workers 16 \
-    --finetuning_type lora \
-    --template llama3 \
-    --flash_attn auto \
-    --dataset_dir /home/eliwang/scam-detect/data/fine_tuning_data/distillation_sft_mixture_v1/ \
-    --dataset v1_mixture_psyscam \
-    --cutoff_len 8192 \
-    --learning_rate 2e-4 \
-    --num_train_epochs 4.0 \
-    --max_samples 100000 \
-    --per_device_train_batch_size 4 \
-    --gradient_accumulation_steps 8 \
-    --lr_scheduler_type cosine \
-    --max_grad_norm 1.0 \
-    --logging_steps 5 \
-    --save_steps 100 \
-    --warmup_ratio 0.03 \
-    --packing False \
-    --enable_thinking True \
-    --report_to wandb \
-    --output_dir /data/llamafactory_adapters/llama3.2_1b_psyscam \
-    --bf16 True \
-    --plot_loss True \
-    --trust_remote_code True \
-    --ddp_timeout 180000000 \
-    --include_num_input_tokens_seen True \
-    --optim adamw_torch \
-    --lora_rank 16 \
-    --lora_alpha 32 \
-    --lora_dropout 0.1 \
-    --lora_target all \
-    --val_size 0.1 \
-    --save_strategy epoch \
-    --eval_strategy epoch \
-    --load_best_model_at_end True \
-    --per_device_eval_batch_size 4 \
-    --run_name llama3.2_1b_psyscam
+#!/bin/bash
 
-CUDA_VISIBLE_DEVICES=2,3 llamafactory-cli export \
-    --model_name_or_path meta-llama/Llama-3.2-1B-Instruct \
-    --adapter_name_or_path /data/llamafactory_adapters/llama3.2_1b_psyscam \
-    --template llama3 \
-    --export_dir /data/ollama_ft_models/llama3.2_1b_psyscam \
-    --export_size 1 \
-    --export_device cpu \
-    --export_legacy_format False \
-    --trust_remote_code True
+# upload_all_models.sh
+# Script to upload all fine-tuned models to HuggingFace
 
-mkdir -p /data/ollama_ft_models/llama3.2_1b_psyscam/gguf
+HF_USERNAME="ZhiqiEliWang"
+BASE_DIR="/data/ollama_ft_models"
+LOG_FILE="upload_log_$(date +%Y%m%d_%H%M%S).txt"
 
-python llama.cpp/convert_hf_to_gguf.py \
-    --outfile /data/ollama_ft_models/llama3.2_1b_psyscam/gguf/model.gguf \
-    --outtype bf16 \
-    /data/ollama_ft_models/llama3.2_1b_psyscam
+# Color codes for output
+GREEN='\033[0;32m'
+RED='\033[0;31m'
+YELLOW='\033[1;33m'
+NC='\033[0m' # No Color
 
-# remove the saved model (only keep the gguf file)
-rm -rf /data/llamafactory_adapters/llama3.2_1b_psyscam
+# Function to log messages
+log_message() {
+    echo -e "$1" | tee -a "$LOG_FILE"
+}
 
-# write the Modelfile
-cp train_detector/fine_tuning_scripts/llama3_Modelfile_full_system_prompt /data/ollama_ft_models/llama3.2_1b_psyscam/gguf/Modelfile
+# Function to upload a single model
+upload_model() {
+    local model_dir=$1
+    local model_name=$(basename "$model_dir")
+    local repo_name="$HF_USERNAME/$model_name"
+    
+    log_message "${YELLOW}[$(date +%H:%M:%S)]${NC} Starting upload: $model_name"
+    
+    if hf upload "$repo_name" "$model_dir" --repo-type model; then
+        log_message "${GREEN}[$(date +%H:%M:%S)]${NC} ✓ Successfully uploaded: $model_name"
+        log_message "    URL: https://huggingface.co/$repo_name"
+        return 0
+    else
+        log_message "${RED}[$(date +%H:%M:%S)]${NC} ✗ Failed to upload: $model_name"
+        return 1
+    fi
+}
 
-# load to ollama
-cd /data/ollama_ft_models/llama3.2_1b_psyscam/gguf
-ollama create llama3.2_1b_psyscam -f Modelfile
+# Main execution
+log_message "========================================="
+log_message "Starting batch upload at $(date)"
+log_message "========================================="
+
+# Counter for statistics
+total=0
+success=0
+failed=0
+
+# Get all model directories
+for model_dir in "$BASE_DIR"/*/; do
+    # Skip if not a directory
+    [ -d "$model_dir" ] || continue
+    
+    model_name=$(basename "$model_dir")
+    
+    # Skip if it doesn't look like a model directory (check for config.json)
+    if [ ! -f "$model_dir/config.json" ]; then
+        log_message "${YELLOW}Skipping $model_name (no config.json found)${NC}"
+        continue
+    fi
+    
+    total=$((total + 1))
+    
+    if upload_model "$model_dir"; then
+        success=$((success + 1))
+    else
+        failed=$((failed + 1))
+    fi
+    
+    log_message ""
+done
+
+# Summary
+log_message "========================================="
+log_message "Upload Summary"
+log_message "========================================="
+log_message "Total models: $total"
+log_message "${GREEN}Successfully uploaded: $success${NC}"
+log_message "${RED}Failed: $failed${NC}"
+log_message "Log file: $LOG_FILE"
+log_message "========================================="

@@ -92,9 +92,9 @@ thinking_tags=("<think>", "</think>"), filter_correct_only=True):
     # read
     with open(input_file, 'r') as f:
         for line in f:
-            if "meta" in line:
-                continue
             line_json = json.loads(line)
+            if line_json.get("meta"):
+                continue
             # filter out incorrect predictions
             if filter_correct_only and int(line_json["prediction_with_pt"]) != int(line_json["gt"]):
                 continue
