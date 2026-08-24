@@ -120,15 +120,12 @@ pip install -e ".[torch,metrics]"
 `data/` is excluded from version control except for Python files and a few small corpora, so
 most datasets must be obtained from their original sources before the loaders will run.
 
-| Dataset | Role | Source | In this repo? |
-| --- | --- | --- | --- |
-| PsyScam (hybrid) | main in-distribution benchmark, carries ground-truth PT labels | `data/hybrid_data/psyscam_hybrid.jsonl` | yes |
-| PsyScam (clean) | PT ground truth used by `pt_correctness` | `data/hybrid_data/clean_psyscam_hybrid.jsonl` | yes |
-| SmishTank | real-world smishing, scam-only | `data/real_world_data/smishtank.csv` | yes |
-| ePhishLLM (English) | phishing email; held-out arm of the LOO experiment | [arXiv:2509.01791](https://arxiv.org/abs/2509.01791) → `data/llm_data/ephishLLM.json` | no |
-| ScamDigger | romance-scam profiles (scam half of the romance split) | [Betawolf/scamdiggerprofiles](https://github.com/Betawolf/scamdiggerprofiles) → `data/real_world_data/scamdigger_scams_messages.csv` | no |
-| SwipeStats | benign dating conversations (ham half of the romance split) | [swipestats.io](https://www.swipestats.io/) → `data/real_world_data/swipestats_extracted/` | no |
-| SmishX | out-of-distribution smishing benchmark | [yizhu-joy/SmishX](https://github.com/yizhu-joy/SmishX) (`data/dataset.csv`) → `data/real_world_data/smish_x_dataset.csv` | no |
+| Dataset | Role | Source |
+| --- | --- | --- |
+| PsyScam (hybrid) | main in-distribution benchmark, carries ground-truth PT labels | `data/hybrid_data/psyscam_hybrid.jsonl` |
+| ePhishLLM (English) | phishing email; held-out arm of the LOO experiment | [arXiv:2509.01791](https://arxiv.org/abs/2509.01791) → `data/llm_data/ephishLLM.json` |
+| Romance scams | romance fraud; ScamDigger profiles as the scam half combined with SwipeStats dating conversations as the ham half | [Betawolf/scamdiggerprofiles](https://github.com/Betawolf/scamdiggerprofiles) + [swipestats.io](https://www.swipestats.io/) → `data/real_world_data/romance_scams.jsonl` |
+| SmishX | out-of-distribution smishing benchmark | [yizhu-joy/SmishX](https://github.com/yizhu-joy/SmishX) (`data/dataset.csv`) → `data/real_world_data/smish_x_dataset.csv` |
 
 Paths are registered in [`data/__init__.py`](data/__init__.py) and parsed by
 [`data/dataset.py`](data/dataset.py). Place each downloaded file at the path its registry
