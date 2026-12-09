@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <script src="js/lib/jquery-3.5.0.min.js"></script>
+    <script src="js/lib/bowser.js"></script>
+    <script src="js/lib/jspsych/dist/jspsych.js"></script>
+    <!-- ANY functions/plugins within the Jspsych library -->
+    <script src="js/lib/jspsych/dist/plugin-preload.js"></script>
+    <script src="js/lib/jspsych/dist/plugin-survey-text.js"></script>
+    <script src="js/lib/jspsych/dist/plugin-instructions.js"></script>
+    <script src="js/lib/jspsych/dist/plugin-survey-multi-choice.js"></script>
+    <script src="js/lib/jspsych/dist/plugin-fullscreen.js"></script>
+    <script src="js/lib/jspsych/dist/plugin-html-button-response.js"></script> 
+    <script src="js/lib/jspsych/dist/plugin-html-keyboard-response.js"></script>
+    <script src="js/lib/jspsych/dist/plugin-survey-likert.js"></script>
+    <script src="js/lib/jspsych/dist/plugin-image-keyboard-response.js"></script>
+    <script src="js/lib/jspsych/dist/plugin-html-slider-response.js"></script>
+           <script src="js/lib/jspsych/dist/plugin-survey-html-form.js"></script>
+  
+    <!-- ANY functions/plugins that specific for the study -->
+     <script src="js/exp_plugins/scam-button-response.js"></script>
+    <script src="js/exp_plugins/text-binary-choice.js"></script>
+    <script src="js/stimuli.js"></script>
+     <script src="js/scam_all_120.js"></script>
+      <script src="js/scam_100_train_120.js"></script>
+       <script src="js/ham_all_120.js"></script>
+        <script src="js/utilsHelper.js"></script>
+      <script src="js/exp_plugins/mouse-click-choice.js"></script>
+         <script src="js/exp_plugins/mouse-click-choice-h.js"></script>
+                  <script src="js/exp_plugins/feedback-page.js"></script>
+                     <script src="js/exp_plugins/feedback-page-supp.js"></script>
+         
+    <script src="js/main_task.js"></script>
+    <link
+      rel="stylesheet"
+      href="js/lib/jspsych/dist/jspsych.css"
+    />
+    <link href="css/binary-choice.css" rel="stylesheet" type="text/css">
+    <style>
+      .jspsych-btn {
+        margin-bottom: 10px;
+      }
+    </style>
+  </head>
+  <body>
+   <div
+    style="background-color: white;color:black; padding-bottom: 50px; padding-left: 50px;padding-right: 50px; padding-top: 50px; font-size: larger; font-family:Arial, Helvetica, sans-serif">
+    <!-- <img src="img/UpennSeal.png" alt="Flowers in Chania" width="200" height="200" style="vertical-align:top"> -->
+    <h1 style="text-align: center;"> Welcome to the study! </h1>
+    <br></br>
+    <h2> Consent to Participate in Research</h2>
+    <p> <b>Study Title: </b>Everyday judgement and decision making</br> </p>
+    <p><b>Protocol Number</b>: 857739 (University of Pennsylvania ) ; 00027984 (Penn State Univeristy)</p>
+    <p><b>Researcher:</b> Taro Yang/ Yuchen Yang</br></p>
+    <p> <b>This is a consent form for research participation. It contains important information about
+            this study and what to expect if you decide to participate. </b></br> </p>
+    <p><b>Your participation is voluntary. Please consider the information carefully. Feel free to ask questions before making your decision whether or not to participate.  </b></br></p>
+    <p><b>Purpose: </b>The purpose of this study is to examine how people make everyday judgments and decisions. You will not be fully informed about the nature of the study before your participation. After the study, you will receive more information and have the option to withdraw from the study if you so choose.</br>
+    </p>
+    <p> <b>Procedures/Tasks: </b>
+      You will make a series of decisions that may determine your compensation at the end of the study.  
+      You will be making decisions by yourself.  The study may need to be completed across multiple sessions.  
+      If the study requires multiple sessions, you will receive the link for the next sessions after you finish the current sessions. 
+       Your payment at the end of the study may therefore depend on your decisions, the decisions of others, and chance. 
+        You may also be asked to provide basic demographic information and answer some questionnaires.
+       
+        You may also complete at least one attention check in the form of a quiz on the instructions and/or a practice round. 
+        If you fail the initial attention check, your participation in the study will end and you will not receive any compensation.  
+    
+    
+        We will be using your webcam to track your eye movements during this process.  At some point during the study we will ask for permission to turn on your webcam. This is required to complete the study.  The only thing we will be recording with the webcam is where you appear to be looking on your computer screen.  This data will simply consist of horizontal and vertical coordinates (i.e. two numbers).  There will be a short calibration process before the study begins.
+        We will be using your microphone to record your verbal thoughts while you make different choices or judgments during the study. At some point, we will request permission to activate your microphone, which is essential to proceed with the study. The voice data collected will be transcribed into text.
+    </p>
+     
+
+    <p> <b>Duration: </b></br>
+      One session will be held now and the total duration of this session will be at most 2 hours.  The total duration of the study depends on the number of sessions. If this study requires more than one session (e.g., 2 sessions), then the total duration of the study will be longer (e.g., 4 hours). </br></p>
+    <p>You may leave the study at any time.  If you decide to stop participating in the study, there will be no penalty to you, and you will not lose any benefits to which you are otherwise entitled.  Your decision will not affect your future relationship with University of Pennsylvania. </p>
+
+    <p><b>Risks and Benefits: </b></br>
+      The risks involved in this study are no greater than those encountered in day-to-day life. You will be able to contact investigators at any time during the procedures if you have any concerns or difficulties. There are no direct benefits to you from participating in this study. 
+    </br></p>
+
+    <p> <b> Confidentiality: </b></br>
+      We will work to make sure that no one sees your online responses without approval. But, because we are using the Internet, there is a chance that someone could access your online responses without permission. In some cases, this information could be used to identify you.</p>
+
+      The online services we are using for this study may temporarily store your data, but this data will be downloaded and then promptly deleted from those services.  
+
+      Your data will not be permanently associated with your name, IP address, or any other identifiable information (e.g., your information will only be connected to your payment, not to any of your responses), though they may be temporarily stored together before we download and separate them. 
+      Even so, no guarantee of internet survey security can be given because, although unlikely, transmissions can be intercepted and IP addresses can be identified. The anonymous data may be shared publicly (for example, in conjunction with a resulting academic publication). 
+      <p>Also, your records may be reviewed by the following groups (as applicable to the research):</p>
+      <ul>
+          <li>Office for Human Research Protections or other federal, state, or international regulatory agencies;</li>
+          <li>University of Pennsylvania Institutional Review Board or Office of Responsible Research Practices;</li>
+          <li>The sponsor, if any, or agency (including the Food and Drug Administration for FDA-regulated research) supporting the study.</li>
+      </ul>
+  
+
+    <p><b> Future Research: </b></br>
+
+        De-identified data may also be shared with other researchers without your additional informed consent under certain circumstances, including when a publisher requires that data be uploaded to a public data repository, or when a researcher requests access to the dataset to ensure data integrity and/or replicability.</p>
+
+    <p><b> Incentives: </b></br>
+      Your payment will depend on your decisions, the decisions of others in the study, and chance. Minimum incentives are 0.5 research credit (for participants from Psychology undergraduate pool) or $6 (for non-REP participants), per hour.  Average payments range between $6 and $15 per hour, but the actual payments can be lower or higher than these amounts.  If you participate in a multi-session study, you will be paid at the end of each session, but your pay rate will be 1.5 to 2 times higher for later sessions. By law, payments to participants are considered taxable income.  </p>
+
+    <p><b>Participant Rights: </b></br>
+        You may refuse to participate in this study without penalty or loss of benefits to which you are otherwise entitled.</p>
+
+    <p>If you choose to participate in the study, you may discontinue participation at any time without penalty or loss of benefits.  By agreeing to participate, you do not give up any personal legal rights you may have as a participant in this study.</p>
+
+   
+    <p><b>Contacts and Questions: </b></br>
+      For questions, concerns, or complaints about the study, or you feel you have been harmed as a result of study participation, you may contact Taro Yang via email xiaozhi2@sas.upenn.edu.
+          </b></p>
+
+    <p><b>Providing consent: </b></br>
+        I have read (or someone has read to me) this page and I am aware that I am being asked to participate in a research study.  I have had the opportunity to ask questions and have had them answered to my satisfaction.  I voluntarily agree to participate in this study. I am not giving up any legal rights by agreeing to participate. 
+ </p>
+
+    <p>To print or save a copy of this page, select the print button on your web browser.</p>
+    <b>
+        <p style="color: black"> 
+Please click the button below to proceed and participate in this study. If you do not wish to participate, please close your browser window or notify the experimenter. 
+ </p>
+    </b>
+
+    <p style="text-align: center;"></p>
+    <div style="text-align:right;">
+        <input type="checkbox" class="checkmark">
+        I <b>AGREE</b> with the above consent.
+        <br><br><br>
+        <button class="goExp" style="font-size: larger;">
+            Continue
+        </button>
+    </div>
+</div>
+
+
+  </body>
+  <script>
+    const goExp = document.querySelector(".goExp");
+
+    function showAlert() {
+        alert("Please click the button");
+    }
+
+    $('body').on('click', '.goExp', function(){
+        showAlert();
+    }).on('click', '.checkmark', function(event){
+        goExp.addEventListener('click',() => startExperiment());
+        event.stopPropagation();
+    });
+    
+     
+
+  </script>
+</html>
