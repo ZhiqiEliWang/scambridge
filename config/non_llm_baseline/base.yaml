@@ -1,0 +1,29 @@
+# Base configuration for non-LLM baseline methods
+# Override these settings in experiment-specific configs
+
+# Method to use: "svm" or "roberta"
+method: "svm"
+
+# Training datasets (list of JSONL file paths)
+train_datasets:
+  - "data/eval_datasets/romance_scams_1000/train.jsonl"
+  - "data/eval_datasets/ephishllm_english_1000/train.jsonl"
+
+# Test dataset (JSONL file path)
+test_dataset: "data/eval_datasets/psyscam_hybrid_1458/test.jsonl"
+
+# Output directory for results
+output_directory: "results/non_llm_ood"
+
+# Trained models are saved to <model_save_dir>/<basename of output_directory>
+model_save_dir: "results/non_llm_ood/models"
+
+save_model: true
+load_model: null
+
+# Test mode settings
+test: false  
+test_samples: 50 
+
+# Random seed
+seed: 42

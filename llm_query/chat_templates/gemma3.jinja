@@ -1,0 +1,13 @@
+{#- Renders the prompt exactly as the Ollama template of gemma3:1b-it and of our Gemma3 checkpoint
+    does: the system message becomes its own user turn. -#}
+{{- bos_token -}}
+{%- for m in messages -%}
+  {%- if m.role in ['user', 'system'] %}<start_of_turn>user
+{{ m.content }}<end_of_turn>
+{% elif m.role == 'assistant' %}<start_of_turn>model
+{{ m.content }}{% if not loop.last %}<end_of_turn>
+{% endif %}
+{%- endif -%}
+{%- endfor -%}
+{%- if add_generation_prompt %}<start_of_turn>model
+{% endif -%}

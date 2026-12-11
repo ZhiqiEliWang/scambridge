@@ -1,0 +1,27 @@
+{#- Renders the prompt exactly as the Ollama template of qwen3 and of our Qwen3 checkpoints does
+    (system and user turns only). `think` mirrors Ollama's think flag: it appends " /think" or
+    " /no_think" to the last user turn, and think=false also pre-fills an empty think block. -#}
+{%- set ns = namespace(last_user=-1, system='') -%}
+{%- for m in messages -%}
+  {%- if m.role == 'user' %}{% set ns.last_user = loop.index0 %}{% endif -%}
+  {%- if m.role == 'system' %}{% set ns.system = m.content %}{% endif -%}
+{%- endfor -%}
+{%- if ns.system %}<|im_start|>system
+
+{{ ns.system }}<|im_end|>
+{% endif -%}
+{%- for m in messages -%}
+  {%- if m.role == 'user' %}<|im_start|>user
+{{ m.content }}{% if think is defined and loop.index0 == ns.last_user %}{{ ' /think' if think else ' /no_think' }}{% endif %}<|im_end|>
+{% elif m.role == 'assistant' %}<|im_start|>assistant
+{{ m.content }}{% if not loop.last %}<|im_end|>
+{% endif %}
+{%- endif -%}
+{%- endfor -%}
+{%- if add_generation_prompt %}<|im_start|>assistant
+{% if think is defined and not think %}<think>
+
+</think>
+
+{% endif %}
+{%- endif -%}

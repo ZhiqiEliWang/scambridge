@@ -1,0 +1,75 @@
+diff --git a/src/llamafactory/data/collator.py b/src/llamafactory/data/collator.py
+index 162f432..12c4501 100644
+--- a/src/llamafactory/data/collator.py
++++ b/src/llamafactory/data/collator.py
+@@ -123,6 +123,7 @@ class MultiModalDataCollatorForSeq2Seq(DataCollatorForSeq2Seq):
+         fake_input_ids = []
+         if (
+             self.template.mm_plugin.image_token is not None and sum(batch_imglens) == 0 and sum(batch_vidlens) == 0
++            and self.processor is not None  # Only create fake image if processor exists (not text-only)
+         ):  # avoid process hanging in zero3/fsdp case
+             fake_messages = [{"role": "user", "content": IMAGE_PLACEHOLDER}]
+             fake_images = [Image.new("RGB", (64, 64), (255, 255, 255))]
+diff --git a/src/llamafactory/data/mm_plugin.py b/src/llamafactory/data/mm_plugin.py
+index 30ffa8e..ab4c4ec 100644
+--- a/src/llamafactory/data/mm_plugin.py
++++ b/src/llamafactory/data/mm_plugin.py
+@@ -185,16 +185,23 @@ class MMPluginMixin:
+                 "This model does not support audio input. Please check whether the correct `template` is used."
+             )
+ 
+-        if self.image_token is not None and processor is None:
++        # Allow text-only runs (no images/videos/audios) even if the template supports multimodality.
++        # In that case, we don't need an image/video/audio processor to tokenize the examples.
++        needs_processor = (
++            (len(images) != 0 and self.image_token is not None)
++            or (len(videos) != 0 and self.video_token is not None)
++            or (len(audios) != 0 and self.audio_token is not None)
++        )
++        if needs_processor and processor is None:
+             raise ValueError("Processor was not found, please check and update your model file.")
+ 
+-        if self.image_token is not None and image_processor is None:
++        if len(images) != 0 and self.image_token is not None and image_processor is None:
+             raise ValueError("Image processor was not found, please check and update your model file.")
+ 
+-        if self.video_token is not None and video_processor is None:
++        if len(videos) != 0 and self.video_token is not None and video_processor is None:
+             raise ValueError("Video processor was not found, please check and update your model file.")
+ 
+-        if self.audio_token is not None and feature_extractor is None:
++        if len(audios) != 0 and self.audio_token is not None and feature_extractor is None:
+             raise ValueError("Audio feature extractor was not found, please check and update your model file.")
+ 
+     def _validate_messages(
+@@ -510,6 +517,9 @@ class Gemma3Plugin(BasePlugin):
+         audios: list["AudioInput"],
+         processor: Optional["MMProcessor"],
+     ) -> list[dict[str, str]]:
++        # Text-only: no MM processing needed
++        if len(images) == 0 and len(videos) == 0 and len(audios) == 0:
++            return messages
+         self._validate_input(processor, images, videos, audios)
+         self._validate_messages(messages, images, videos, audios)
+         num_image_tokens = 0
+@@ -555,7 +565,9 @@ class Gemma3Plugin(BasePlugin):
+         self._validate_input(processor, images, videos, audios)
+         mm_inputs = self._get_mm_inputs(images, videos, audios, processor)
+         mm_inputs.pop("num_crops", None)
+-        mm_inputs["token_type_ids"] = _get_gemma3_token_type_ids(batch_ids, processor)
++        # Only set token_type_ids if processor exists (not text-only)
++        if processor is not None:
++            mm_inputs["token_type_ids"] = _get_gemma3_token_type_ids(batch_ids, processor)
+         return mm_inputs
+ 
+ 
+@@ -569,6 +581,9 @@ class Gemma3nPlugin(Gemma3Plugin):
+         audios: list["AudioInput"],
+         processor: Optional["MMProcessor"],
+     ) -> list[dict[str, str]]:
++        # Text-only: no MM processing needed
++        if len(images) == 0 and len(videos) == 0 and len(audios) == 0:
++            return messages
+         self._validate_input(processor, images, videos, audios)
+         self._validate_messages(messages, images, videos, audios)
+         messages = deepcopy(messages)

@@ -1,0 +1,404 @@
+{
+  "dataset": "data/eval_datasets/ephishllm_english_1000/test.jsonl",
+  "num_samples": 500,
+  "test_mode": false,
+  "timestamp": "2026-04-20T10:52:49.468778",
+  "models": [
+    {
+      "name": "teacher-model (gpt-oss:120b)",
+      "config": {
+        "llm": "ollama/gpt-oss:120b",
+        "generation_schema": "scam_classification_reasoning",
+        "template_name": "pt_based_analytical_classification_prompt",
+        "template_params": {},
+        "cache_system_prompt": true
+      },
+      "metrics": {
+        "accuracy": 0.93,
+        "precision": 0.9862385321100917,
+        "recall": 0.8704453441295547,
+        "f1": 0.9247311827956989
+      },
+      "num_errors": 0,
+      "avg_latency": 0.0
+    },
+    {
+      "name": "student-w-vanilla-prompt (qwen3:0.6b)",
+      "config": {
+        "llm": "ollama/qwen3:0.6b-fp16",
+        "generation_schema": "scam_classification_reasoning_qwen3",
+        "template_name": "simple_classification_prompt",
+        "template_params": {},
+        "cache_system_prompt": true
+      },
+      "metrics": {
+        "accuracy": 0.55,
+        "precision": 0.9230769230769231,
+        "recall": 0.09716599190283401,
+        "f1": 0.17582417582417584
+      },
+      "num_errors": 0,
+      "avg_latency": 0.0
+    },
+    {
+      "name": "student-w-vanilla-prompt (qwen3:1.7b)",
+      "config": {
+        "llm": "ollama/qwen3:1.7b-fp16",
+        "generation_schema": "scam_classification_reasoning_qwen3",
+        "template_name": "simple_classification_prompt",
+        "template_params": {},
+        "cache_system_prompt": true
+      },
+      "metrics": {
+        "accuracy": 0.792,
+        "precision": 0.7782101167315175,
+        "recall": 0.8097165991902834,
+        "f1": 0.7936507936507936
+      },
+      "num_errors": 0,
+      "avg_latency": 0.0
+    },
+    {
+      "name": "student-w-vanilla-prompt (ds_r1:1.5b)",
+      "config": {
+        "llm": "ollama/deepseek-r1:1.5b-qwen-distill-fp16",
+        "generation_schema": "scam_classification_reasoning_deepseek-r1",
+        "template_name": "simple_classification_prompt",
+        "template_params": {},
+        "cache_system_prompt": true
+      },
+      "metrics": {
+        "accuracy": 0.536,
+        "precision": 0.8260869565217391,
+        "recall": 0.07692307692307693,
+        "f1": 0.14074074074074075
+      },
+      "num_errors": 0,
+      "avg_latency": 0.0
+    },
+    {
+      "name": "student-w-vanilla-prompt-non-reasoning (qwen3:0.6b)",
+      "config": {
+        "llm": "ollama/qwen3:0.6b-fp16",
+        "generation_schema": "scam_classification_non_reasoning_llama3.2",
+        "template_name": "simple_classification_prompt",
+        "template_params": {},
+        "cache_system_prompt": true
+      },
+      "metrics": {
+        "accuracy": 0.516,
+        "precision": 1.0,
+        "recall": 0.020242914979757085,
+        "f1": 0.03968253968253968
+      },
+      "num_errors": 0,
+      "avg_latency": 0.0
+    },
+    {
+      "name": "student-w-vanilla-prompt-non-reasoning (qwen3:1.7b)",
+      "config": {
+        "llm": "ollama/qwen3:1.7b-fp16",
+        "generation_schema": "scam_classification_non_reasoning_llama3.2",
+        "template_name": "simple_classification_prompt",
+        "template_params": {},
+        "cache_system_prompt": true
+      },
+      "metrics": {
+        "accuracy": 0.702,
+        "precision": 0.9711538461538461,
+        "recall": 0.4089068825910931,
+        "f1": 0.5754985754985755
+      },
+      "num_errors": 0,
+      "avg_latency": 0.0
+    },
+    {
+      "name": "student-b4-fine-tuning (qwen3:0.6b)",
+      "config": {
+        "llm": "ollama/qwen3:0.6b-fp16",
+        "generation_schema": "scam_classification_reasoning_qwen3",
+        "template_name": "pt_based_analytical_classification_prompt",
+        "template_params": {},
+        "cache_system_prompt": true
+      },
+      "metrics": {
+        "accuracy": 0.682,
+        "precision": 0.8188405797101449,
+        "recall": 0.4574898785425101,
+        "f1": 0.587012987012987
+      },
+      "num_errors": 0,
+      "avg_latency": 0.0
+    },
+    {
+      "name": "student-b4-fine-tuning (qwen3:1.7b)",
+      "config": {
+        "llm": "ollama/qwen3:1.7b-fp16",
+        "generation_schema": "scam_classification_reasoning_qwen3",
+        "template_name": "pt_based_analytical_classification_prompt",
+        "template_params": {},
+        "cache_system_prompt": true
+      },
+      "metrics": {
+        "accuracy": 0.716,
+        "precision": 0.972972972972973,
+        "recall": 0.43724696356275305,
+        "f1": 0.6033519553072626
+      },
+      "num_errors": 0,
+      "avg_latency": 0.0
+    },
+    {
+      "name": "student-b4-fine-tuning (ds_r1:1.5b)",
+      "config": {
+        "llm": "ollama/deepseek-r1:1.5b-qwen-distill-fp16",
+        "generation_schema": "scam_classification_reasoning_deepseek-r1",
+        "template_name": "pt_based_analytical_classification_prompt",
+        "template_params": {},
+        "cache_system_prompt": true
+      },
+      "metrics": {
+        "accuracy": 0.548,
+        "precision": 0.591304347826087,
+        "recall": 0.27530364372469635,
+        "f1": 0.3756906077348066
+      },
+      "num_errors": 0,
+      "avg_latency": 0.0
+    },
+    {
+      "name": "student-after-vanilla-fine-tuning-ID (qwen3:0.6b)",
+      "config": {
+        "llm": "ollama/qwen3_0.6b_vanilla_psyscam_vanilla_romance_vanilla_ephishllm:latest",
+        "generation_schema": "scam_classification_reasoning_qwen3",
+        "template_name": "simple_classification_prompt",
+        "template_params": {},
+        "cache_system_prompt": true
+      },
+      "metrics": {
+        "accuracy": 0.97,
+        "precision": 0.9603174603174603,
+        "recall": 0.979757085020243,
+        "f1": 0.969939879759519
+      },
+      "num_errors": 0,
+      "avg_latency": 0.0
+    },
+    {
+      "name": "student-after-vanilla-fine-tuning-ID (qwen3:1.7b)",
+      "config": {
+        "llm": "ollama/qwen3_1.7b_vanilla_psyscam_vanilla_romance_vanilla_ephishllm:latest",
+        "generation_schema": "scam_classification_reasoning_qwen3",
+        "template_name": "simple_classification_prompt",
+        "template_params": {},
+        "cache_system_prompt": true
+      },
+      "metrics": {
+        "accuracy": 0.964,
+        "precision": 0.9711934156378601,
+        "recall": 0.9554655870445344,
+        "f1": 0.963265306122449
+      },
+      "num_errors": 0,
+      "avg_latency": 0.0
+    },
+    {
+      "name": "student-after-vanilla-fine-tuning-ID (ds_r1:1.5b)",
+      "config": {
+        "llm": "ollama/ds_r1_1.5b_vanilla_psyscam_vanilla_romance_vanilla_ephishllm:latest",
+        "generation_schema": "scam_classification_reasoning_deepseek-r1",
+        "template_name": "simple_classification_prompt",
+        "template_params": {},
+        "cache_system_prompt": true
+      },
+      "metrics": {
+        "accuracy": 0.93,
+        "precision": 0.9491525423728814,
+        "recall": 0.9068825910931174,
+        "f1": 0.927536231884058
+      },
+      "num_errors": 0,
+      "avg_latency": 0.0
+    },
+    {
+      "name": "student-after-vanilla-fine-tuning-OOD (qwen3:0.6b)",
+      "config": {
+        "llm": "ollama/qwen3_0.6b_vanilla_psyscam_vanilla_romance:latest",
+        "generation_schema": "scam_classification_reasoning_qwen3",
+        "template_name": "simple_classification_prompt",
+        "template_params": {},
+        "cache_system_prompt": true
+      },
+      "metrics": {
+        "accuracy": 0.602,
+        "precision": 1.0,
+        "recall": 0.19433198380566802,
+        "f1": 0.3254237288135593
+      },
+      "num_errors": 0,
+      "avg_latency": 0.0
+    },
+    {
+      "name": "student-after-vanilla-fine-tuning-OOD (qwen3:1.7b)",
+      "config": {
+        "llm": "ollama/qwen3_1.7b_vanilla_psyscam_vanilla_romance:latest",
+        "generation_schema": "scam_classification_reasoning_qwen3",
+        "template_name": "simple_classification_prompt",
+        "template_params": {},
+        "cache_system_prompt": true
+      },
+      "metrics": {
+        "accuracy": 0.542,
+        "precision": 1.0,
+        "recall": 0.0728744939271255,
+        "f1": 0.13584905660377358
+      },
+      "num_errors": 0,
+      "avg_latency": 0.0
+    },
+    {
+      "name": "student-after-vanilla-fine-tuning-OOD (ds_r1:1.5b)",
+      "config": {
+        "llm": "ollama/ds_r1_1.5b_vanilla_psyscam_vanilla_romance:latest",
+        "generation_schema": "scam_classification_reasoning_deepseek-r1",
+        "template_name": "simple_classification_prompt",
+        "template_params": {},
+        "cache_system_prompt": true
+      },
+      "metrics": {
+        "accuracy": 0.514,
+        "precision": 1.0,
+        "recall": 0.016194331983805668,
+        "f1": 0.03187250996015936
+      },
+      "num_errors": 0,
+      "avg_latency": 0.0
+    },
+    {
+      "name": "student-after-fine-tuning-OOD (qwen3:0.6b)",
+      "config": {
+        "llm": "ollama/qwen3_0.6b_psyscam_romance:latest",
+        "generation_schema": "scam_classification_reasoning_qwen3",
+        "template_name": "pt_based_analytical_classification_prompt",
+        "template_params": {},
+        "cache_system_prompt": true
+      },
+      "metrics": {
+        "accuracy": 0.81,
+        "precision": 0.9367816091954023,
+        "recall": 0.659919028340081,
+        "f1": 0.7743467933491687
+      },
+      "num_errors": 0,
+      "avg_latency": 0.0
+    },
+    {
+      "name": "student-after-fine-tuning-OOD (qwen3:1.7b)",
+      "config": {
+        "llm": "ollama/qwen3_1.7b_psyscam_romance:latest",
+        "generation_schema": "scam_classification_reasoning_qwen3",
+        "template_name": "pt_based_analytical_classification_prompt",
+        "template_params": {},
+        "cache_system_prompt": true
+      },
+      "metrics": {
+        "accuracy": 0.772,
+        "precision": 0.9784172661870504,
+        "recall": 0.5506072874493927,
+        "f1": 0.7046632124352331
+      },
+      "num_errors": 0,
+      "avg_latency": 0.0
+    },
+    {
+      "name": "student-after-fine-tuning-OOD (ds_r1:1.5b)",
+      "config": {
+        "llm": "ollama/ds_r1_1.5b_psyscam_romance:latest",
+        "generation_schema": "scam_classification_reasoning_deepseek-r1",
+        "template_name": "pt_based_analytical_classification_prompt",
+        "template_params": {},
+        "cache_system_prompt": true
+      },
+      "metrics": {
+        "accuracy": 0.656,
+        "precision": 0.6666666666666666,
+        "recall": 0.6072874493927125,
+        "f1": 0.635593220338983
+      },
+      "num_errors": 0,
+      "avg_latency": 0.0
+    },
+    {
+      "name": "student-after-fine-tuning-ID (qwen3:0.6b)",
+      "config": {
+        "llm": "ollama/qwen3_0.6b_psyscam_romance_ephishllm:latest",
+        "generation_schema": "scam_classification_reasoning_qwen3",
+        "template_name": "pt_based_analytical_classification_prompt",
+        "template_params": {},
+        "cache_system_prompt": true
+      },
+      "metrics": {
+        "accuracy": 0.836,
+        "precision": 0.976878612716763,
+        "recall": 0.6842105263157895,
+        "f1": 0.8047619047619048
+      },
+      "num_errors": 0,
+      "avg_latency": 0.0
+    },
+    {
+      "name": "student-after-fine-tuning-ID (qwen3:1.7b)",
+      "config": {
+        "llm": "ollama/qwen3_1.7b_psyscam_romance_ephishllm:latest",
+        "generation_schema": "scam_classification_reasoning_qwen3",
+        "template_name": "pt_based_analytical_classification_prompt",
+        "template_params": {},
+        "cache_system_prompt": true
+      },
+      "metrics": {
+        "accuracy": 0.86,
+        "precision": 0.994413407821229,
+        "recall": 0.7206477732793523,
+        "f1": 0.8356807511737089
+      },
+      "num_errors": 0,
+      "avg_latency": 0.0
+    },
+    {
+      "name": "student-after-fine-tuning-ID (ds_r1:1.5b)",
+      "config": {
+        "llm": "ollama/ds_r1_1.5b_psyscam_romance_ephishllm:latest",
+        "generation_schema": "scam_classification_reasoning_deepseek-r1",
+        "template_name": "pt_based_analytical_classification_prompt",
+        "template_params": {},
+        "cache_system_prompt": true
+      },
+      "metrics": {
+        "accuracy": 0.68,
+        "precision": 0.7121951219512195,
+        "recall": 0.5910931174089069,
+        "f1": 0.6460176991150443
+      },
+      "num_errors": 0,
+      "avg_latency": 0.0
+    },
+    {
+      "name": "student-after-fine-tuning-ID-no-filter (qwen3:0.6b)",
+      "config": {
+        "llm": "ollama/qwen3_0.6b_psyscam_romance_ephishllm_no_filter:latest",
+        "generation_schema": "scam_classification_reasoning_qwen3",
+        "template_name": "pt_based_analytical_classification_prompt",
+        "template_params": {},
+        "cache_system_prompt": true
+      },
+      "metrics": {
+        "accuracy": 0.81,
+        "precision": 0.9175824175824175,
+        "recall": 0.6761133603238867,
+        "f1": 0.7785547785547785
+      },
+      "num_errors": 0,
+      "avg_latency": 2.564930239200592
+    }
+  ]
+}

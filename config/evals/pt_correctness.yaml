@@ -1,0 +1,73 @@
+# Configuration for PT (Psychological Techniques) correctness evaluation
+# This config evaluates the agreement between predicted PTs and ground truth PT labels
+# using saved model outputs from performance.py
+
+# Directory containing model output JSONL files (base path for relative file paths)
+output_directory: "results/evals/psyscam_pt_correctness"
+
+# Ground truth file with PT labels
+# Expected format: JSONL with fields: id, message, features (dict of PT name -> 0/1), scam
+gt_file: "data/hybrid_data/clean_psyscam_hybrid.jsonl"
+
+# Optional: only evaluate on scam messages (where scam=1). Default: False (evaluate all)
+scam_only: True
+
+# List of models to evaluate
+# Each model needs a name and file_path (relative to output_directory or absolute)
+models:
+  # teacher model
+  - name: "teacher-model (gpt-oss:120b)"
+    file_path: "results/evals/ID_performance_fine_tun_vs_non_finetune_psyscam_hybrid_1458/teacher-model_gpt-oss_120b.jsonl"
+
+  # ------------------------------------------------------------
+  # models before fine-tuning (baseline models)
+  # ------------------------------------------------------------
+
+  - name: "student-b4-fine-tuning (qwen3:0.6b)"
+    file_path: "results/evals/ID_performance_fine_tun_vs_non_finetune_psyscam_hybrid_1458/student-b4-fine-tuning_qwen3_0.6b.jsonl"
+
+  - name: "student-b4-fine-tuning (qwen3:1.7b)"
+    file_path: "results/evals/ID_performance_fine_tun_vs_non_finetune_psyscam_hybrid_1458/student-b4-fine-tuning_qwen3_1.7b.jsonl"
+
+  - name: "student-b4-fine-tuning (deepseek-r1:1.5b)"
+    file_path: "results/evals/ID_performance_fine_tun_vs_non_finetune_psyscam_hybrid_1458/student-b4-fine-tuning_deepseek-r1_1.5b.jsonl"
+
+  # ------------------------------------------------------------
+  # models after fine-tuning ID
+  # ------------------------------------------------------------
+
+  - name: "student-after-fine-tuning-ID (qwen3:0.6b)"
+    file_path: "results/evals/ID_performance_fine_tun_vs_non_finetune_psyscam_hybrid_1458/student-after-fine-tuning-ID_qwen3_0.6b.jsonl"
+
+  - name: "student-after-fine-tuning-ID (qwen3:1.7b)"
+    file_path: "results/evals/ID_performance_fine_tun_vs_non_finetune_psyscam_hybrid_1458/student-after-fine-tuning-ID_qwen3_1.7b.jsonl"
+
+  - name: "student-after-fine-tuning-ID (deepseek-r1:1.5b)"
+    file_path: "results/evals/ID_performance_fine_tun_vs_non_finetune_psyscam_hybrid_1458/student-after-fine-tuning-ID_deepseek-r1_1.5b.jsonl"
+
+  # ------------------------------------------------------------
+  # models after fine-tuning ID mixture
+  # ------------------------------------------------------------
+
+  - name: "student-after-fine-tuning-ID-mixture (qwen3:0.6b)"
+    file_path: "results/evals/loo/performance_psyscam_1458/student-after-fine-tuning-ID_qwen3_0.6b.jsonl"
+
+  - name: "student-after-fine-tuning-ID-mixture (qwen3:1.7b)"
+    file_path: "results/evals/loo/performance_psyscam_1458/student-after-fine-tuning-ID_qwen3_1.7b.jsonl"
+
+  - name: "student-after-fine-tuning-ID-mixture (deepseek-r1:1.5b)"
+    file_path: "results/evals/loo/performance_psyscam_1458/student-after-fine-tuning-ID_ds_r1_1.5b.jsonl"
+
+  # ------------------------------------------------------------
+  # models after fine-tuning OOD
+  # ------------------------------------------------------------
+
+  - name: "student-after-fine-tuning-OOD (qwen3:0.6b)"
+    file_path: "results/evals/loo/performance_psyscam_1458/student-after-fine-tuning-OOD_qwen3_0.6b.jsonl"
+
+  - name: "student-after-fine-tuning-OOD (qwen3:1.7b)"
+    file_path: "results/evals/loo/performance_psyscam_1458/student-after-fine-tuning-OOD_qwen3_1.7b.jsonl"
+
+  - name: "student-after-fine-tuning-OOD (deepseek-r1:1.5b)"
+    file_path: "results/evals/loo/performance_psyscam_1458/student-after-fine-tuning-OOD_ds_r1_1.5b.jsonl"
+

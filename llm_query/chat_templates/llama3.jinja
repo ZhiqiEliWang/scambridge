@@ -1,0 +1,19 @@
+{#- Renders the prompt exactly as the Ollama template of our Llama3.2 checkpoint does
+    (system and user turns only). -#}
+{{- bos_token -}}
+{%- for m in messages if m.role == 'system' %}<|start_header_id|>system<|end_header_id|>
+
+{{ m.content }}<|eot_id|>
+{%- endfor -%}
+{%- for m in messages -%}
+  {%- if m.role == 'user' %}<|start_header_id|>user<|end_header_id|>
+
+{{ m.content }}<|eot_id|>
+  {%- elif m.role == 'assistant' %}<|start_header_id|>assistant<|end_header_id|>
+
+{{ m.content }}{% if not loop.last %}<|eot_id|>{% endif %}
+  {%- endif -%}
+{%- endfor -%}
+{%- if add_generation_prompt %}<|start_header_id|>assistant<|end_header_id|>
+
+{% endif -%}

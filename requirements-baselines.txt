@@ -1,0 +1,5 @@
+# SVM/RoBERTa baselines of Table 2 (only for `table2_ood_loo.sh --mode rerun`), installed into .venv-ae.
+# Versions of the paper's `scam` conda env (environment.yml).
+torch==2.8.0
+transformers==4.51.3
+accelerate==1.10.1

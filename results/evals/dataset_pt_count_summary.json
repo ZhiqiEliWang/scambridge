@@ -1,0 +1,374 @@
+{
+  "teacher_model": "gpt-oss:120b",
+  "pt_names": [
+    "Authority and Impersonation",
+    "Consistency",
+    "Fear and Intimidation",
+    "Liking",
+    "Phantom Riches",
+    "Pretext and Trust",
+    "Reciprocity",
+    "Social Proof",
+    "Urgency and Scarcity"
+  ],
+  "datasets": [
+    {
+      "dataset": "psyscam",
+      "display_name": "PsyScam",
+      "plot_title": "General Scams",
+      "train_file": "temp/psyscam_teacher_output.jsonl",
+      "train_ground_truth_file": "data/eval_datasets/psyscam_hybrid_1458/train.jsonl",
+      "test_file": "results/evals/ID_performance_fine_tun_vs_non_finetune_psyscam_hybrid_1458/teacher-model_gpt-oss_120b.jsonl",
+      "summary": {
+        "total_rows": 1458,
+        "parsed_rows": 1458,
+        "unparsed_rows": 0,
+        "missing_ground_truth_rows": 0,
+        "pt_count_distribution": {
+          "0": 3,
+          "1": 10,
+          "2": 166,
+          "3": 334,
+          "4": 719,
+          "5": 171,
+          "6": 41,
+          "7": 14,
+          "8": 0,
+          "9": 0
+        },
+        "ground_truth_distribution": {
+          "0": {
+            "0": 3,
+            "1": 10,
+            "2": 132,
+            "3": 243,
+            "4": 249,
+            "5": 71,
+            "6": 16,
+            "7": 5,
+            "8": 0,
+            "9": 0
+          },
+          "1": {
+            "0": 0,
+            "1": 0,
+            "2": 34,
+            "3": 91,
+            "4": 470,
+            "5": 100,
+            "6": 25,
+            "7": 9,
+            "8": 0,
+            "9": 0
+          }
+        },
+        "ground_truth_totals": {
+          "0": 729,
+          "1": 729
+        }
+      },
+      "pt_count_table": [
+        {
+          "pt_count": 0,
+          "ground_truth_0_rows": 3,
+          "ground_truth_1_rows": 0,
+          "all_rows": 3
+        },
+        {
+          "pt_count": 1,
+          "ground_truth_0_rows": 10,
+          "ground_truth_1_rows": 0,
+          "all_rows": 10
+        },
+        {
+          "pt_count": 2,
+          "ground_truth_0_rows": 132,
+          "ground_truth_1_rows": 34,
+          "all_rows": 166
+        },
+        {
+          "pt_count": 3,
+          "ground_truth_0_rows": 243,
+          "ground_truth_1_rows": 91,
+          "all_rows": 334
+        },
+        {
+          "pt_count": 4,
+          "ground_truth_0_rows": 249,
+          "ground_truth_1_rows": 470,
+          "all_rows": 719
+        },
+        {
+          "pt_count": 5,
+          "ground_truth_0_rows": 71,
+          "ground_truth_1_rows": 100,
+          "all_rows": 171
+        },
+        {
+          "pt_count": 6,
+          "ground_truth_0_rows": 16,
+          "ground_truth_1_rows": 25,
+          "all_rows": 41
+        },
+        {
+          "pt_count": 7,
+          "ground_truth_0_rows": 5,
+          "ground_truth_1_rows": 9,
+          "all_rows": 14
+        },
+        {
+          "pt_count": 8,
+          "ground_truth_0_rows": 0,
+          "ground_truth_1_rows": 0,
+          "all_rows": 0
+        },
+        {
+          "pt_count": 9,
+          "ground_truth_0_rows": 0,
+          "ground_truth_1_rows": 0,
+          "all_rows": 0
+        }
+      ],
+      "distribution_plot_pdf": "results/evals/dataset_pt_count_plots/psyscam_pt_count_distribution.pdf"
+    },
+    {
+      "dataset": "ephishllm",
+      "display_name": "EPhishLLM",
+      "plot_title": "Phishing Emails",
+      "train_file": "temp/ephishllm_teacher_output.jsonl",
+      "train_ground_truth_file": "data/eval_datasets/ephishllm_english_1000/train.jsonl",
+      "test_file": "results/evals/ID_performance_fine_tun_vs_non_finetune_ephishllm_1000/teacher-model_gpt-oss_120b.jsonl",
+      "summary": {
+        "total_rows": 1000,
+        "parsed_rows": 1000,
+        "unparsed_rows": 0,
+        "missing_ground_truth_rows": 0,
+        "pt_count_distribution": {
+          "0": 2,
+          "1": 16,
+          "2": 85,
+          "3": 292,
+          "4": 467,
+          "5": 125,
+          "6": 13,
+          "7": 0,
+          "8": 0,
+          "9": 0
+        },
+        "ground_truth_distribution": {
+          "0": {
+            "0": 2,
+            "1": 16,
+            "2": 76,
+            "3": 179,
+            "4": 180,
+            "5": 44,
+            "6": 3,
+            "7": 0,
+            "8": 0,
+            "9": 0
+          },
+          "1": {
+            "0": 0,
+            "1": 0,
+            "2": 9,
+            "3": 113,
+            "4": 287,
+            "5": 81,
+            "6": 10,
+            "7": 0,
+            "8": 0,
+            "9": 0
+          }
+        },
+        "ground_truth_totals": {
+          "0": 500,
+          "1": 500
+        }
+      },
+      "pt_count_table": [
+        {
+          "pt_count": 0,
+          "ground_truth_0_rows": 2,
+          "ground_truth_1_rows": 0,
+          "all_rows": 2
+        },
+        {
+          "pt_count": 1,
+          "ground_truth_0_rows": 16,
+          "ground_truth_1_rows": 0,
+          "all_rows": 16
+        },
+        {
+          "pt_count": 2,
+          "ground_truth_0_rows": 76,
+          "ground_truth_1_rows": 9,
+          "all_rows": 85
+        },
+        {
+          "pt_count": 3,
+          "ground_truth_0_rows": 179,
+          "ground_truth_1_rows": 113,
+          "all_rows": 292
+        },
+        {
+          "pt_count": 4,
+          "ground_truth_0_rows": 180,
+          "ground_truth_1_rows": 287,
+          "all_rows": 467
+        },
+        {
+          "pt_count": 5,
+          "ground_truth_0_rows": 44,
+          "ground_truth_1_rows": 81,
+          "all_rows": 125
+        },
+        {
+          "pt_count": 6,
+          "ground_truth_0_rows": 3,
+          "ground_truth_1_rows": 10,
+          "all_rows": 13
+        },
+        {
+          "pt_count": 7,
+          "ground_truth_0_rows": 0,
+          "ground_truth_1_rows": 0,
+          "all_rows": 0
+        },
+        {
+          "pt_count": 8,
+          "ground_truth_0_rows": 0,
+          "ground_truth_1_rows": 0,
+          "all_rows": 0
+        },
+        {
+          "pt_count": 9,
+          "ground_truth_0_rows": 0,
+          "ground_truth_1_rows": 0,
+          "all_rows": 0
+        }
+      ],
+      "distribution_plot_pdf": "results/evals/dataset_pt_count_plots/ephishllm_pt_count_distribution.pdf"
+    },
+    {
+      "dataset": "romance",
+      "display_name": "Romance",
+      "plot_title": "Dating Message",
+      "train_file": "temp/romance_teacher_output.jsonl",
+      "train_ground_truth_file": "data/eval_datasets/romance_scams_1000/train.jsonl",
+      "test_file": "results/evals/ID_performance_fine_tun_vs_non_finetune_romance_scams_1000/teacher-model_gpt-oss_120b.jsonl",
+      "summary": {
+        "total_rows": 1000,
+        "parsed_rows": 1000,
+        "unparsed_rows": 0,
+        "missing_ground_truth_rows": 0,
+        "pt_count_distribution": {
+          "0": 33,
+          "1": 266,
+          "2": 370,
+          "3": 210,
+          "4": 89,
+          "5": 24,
+          "6": 7,
+          "7": 1,
+          "8": 0,
+          "9": 0
+        },
+        "ground_truth_distribution": {
+          "0": {
+            "0": 27,
+            "1": 231,
+            "2": 139,
+            "3": 58,
+            "4": 31,
+            "5": 11,
+            "6": 2,
+            "7": 1,
+            "8": 0,
+            "9": 0
+          },
+          "1": {
+            "0": 6,
+            "1": 35,
+            "2": 231,
+            "3": 152,
+            "4": 58,
+            "5": 13,
+            "6": 5,
+            "7": 0,
+            "8": 0,
+            "9": 0
+          }
+        },
+        "ground_truth_totals": {
+          "0": 500,
+          "1": 500
+        }
+      },
+      "pt_count_table": [
+        {
+          "pt_count": 0,
+          "ground_truth_0_rows": 27,
+          "ground_truth_1_rows": 6,
+          "all_rows": 33
+        },
+        {
+          "pt_count": 1,
+          "ground_truth_0_rows": 231,
+          "ground_truth_1_rows": 35,
+          "all_rows": 266
+        },
+        {
+          "pt_count": 2,
+          "ground_truth_0_rows": 139,
+          "ground_truth_1_rows": 231,
+          "all_rows": 370
+        },
+        {
+          "pt_count": 3,
+          "ground_truth_0_rows": 58,
+          "ground_truth_1_rows": 152,
+          "all_rows": 210
+        },
+        {
+          "pt_count": 4,
+          "ground_truth_0_rows": 31,
+          "ground_truth_1_rows": 58,
+          "all_rows": 89
+        },
+        {
+          "pt_count": 5,
+          "ground_truth_0_rows": 11,
+          "ground_truth_1_rows": 13,
+          "all_rows": 24
+        },
+        {
+          "pt_count": 6,
+          "ground_truth_0_rows": 2,
+          "ground_truth_1_rows": 5,
+          "all_rows": 7
+        },
+        {
+          "pt_count": 7,
+          "ground_truth_0_rows": 1,
+          "ground_truth_1_rows": 0,
+          "all_rows": 1
+        },
+        {
+          "pt_count": 8,
+          "ground_truth_0_rows": 0,
+          "ground_truth_1_rows": 0,
+          "all_rows": 0
+        },
+        {
+          "pt_count": 9,
+          "ground_truth_0_rows": 0,
+          "ground_truth_1_rows": 0,
+          "all_rows": 0
+        }
+      ],
+      "distribution_plot_pdf": "results/evals/dataset_pt_count_plots/romance_pt_count_distribution.pdf"
+    }
+  ],
+  "combined_distribution_plot_pdf": "results/evals/dataset_pt_count_plots/all_datasets_pt_count_distribution.pdf"
+}

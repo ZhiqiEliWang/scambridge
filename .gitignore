@@ -1,0 +1,26 @@
+*.pyc
+# Ignore everything in data/ except Python files
+data/**
+!data/**/
+!data/**/*.py
+!data/*.sh
+results/
+models/
+hydra_logs/
+outputs/
+wandb/
+*.pdf
+llama.cpp/
+llama_factory_saves/
+llamaboard_cache/
+user_study_data/
+user_study/user_study_data/
+temp/
+.vscode/
+logs/
+.claude/
+rebuttal_files/
+
+.venv/
+.venv-*/
+.tools/
