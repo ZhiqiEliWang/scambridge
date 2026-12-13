@@ -1,0 +1,14 @@
+# SVM: Train on psyscam + ephishllm, test on romance
+defaults:
+  - base
+  - _self_
+
+method: "svm"
+
+train_datasets:
+  - "data/eval_datasets/psyscam_hybrid_1458/train.jsonl"
+  - "data/eval_datasets/ephishllm_english_1000/train.jsonl"
+
+test_dataset: "data/eval_datasets/romance_scams_1000/test.jsonl"
+
+output_directory: "results/non_llm_ood/svm_psyscam_ephishllm_to_romance"

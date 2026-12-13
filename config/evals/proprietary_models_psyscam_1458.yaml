@@ -1,0 +1,90 @@
+# Proprietary models with the plain and the PT-guided prompt on the PsyScam test split (paper Figure 3), plus the
+# teacher and commercial rows of Table 1 (the plain-prompt reasoning runs).
+# Each Figure 3 "<model>" run has a "<model>-pt" twin that differs only in template_name.
+# eval_detector/fig3_commercial_pt_prompt.py reads these files for Figure 3 and the paired bootstrap.
+
+dataset: "data/eval_datasets/psyscam_hybrid_1458/test.jsonl"
+output_directory: "results/evals/proprietory_models/psyscam_1458"
+test: false
+seed: 42
+
+precision_recall_plane: false
+
+models:
+  - name: "gpt-5.1-reasoning"
+    llm: "openai/gpt-5.1"
+    generation_schema: "scam_classification_reasoning_gpt_5.1"
+    template_name: "simple_classification_prompt"
+    template_params: {}
+    cache_system_prompt: True
+
+  - name: "gpt-5.1-reasoning-pt"
+    llm: "openai/gpt-5.1"
+    generation_schema: "scam_classification_reasoning_gpt_5.1"
+    template_name: "pt_based_analytical_classification_prompt"
+    template_params: {}
+    cache_system_prompt: True
+
+  - name: "gpt-5.1-no-reasoning"
+    llm: "openai/gpt-5.1"
+    generation_schema: "scam_classification_gpt_5.1"
+    template_name: "simple_classification_prompt"
+    template_params: {}
+    cache_system_prompt: True
+
+  - name: "gpt-5.1-no-reasoning-pt"
+    llm: "openai/gpt-5.1"
+    generation_schema: "scam_classification_gpt_5.1"
+    template_name: "pt_based_analytical_classification_prompt"
+    template_params: {}
+    cache_system_prompt: True
+
+  - name: "gpt-5-mini-reasoning"
+    llm: "openai/gpt-5-mini"
+    generation_schema: "scam_classification_reasoning_gpt_5.1"
+    template_name: "simple_classification_prompt"
+    template_params: {}
+    cache_system_prompt: True
+
+  - name: "gpt-5-mini-reasoning-pt"
+    llm: "openai/gpt-5-mini"
+    generation_schema: "scam_classification_reasoning_gpt_5.1"
+    template_name: "pt_based_analytical_classification_prompt"
+    template_params: {}
+    cache_system_prompt: True
+
+  - name: "gemini-2.5-pro-reasoning"
+    llm: "gemini/gemini-2.5-pro"
+    generation_schema: "scam_classification_reasoning_gemini_2.5"
+    template_name: "simple_classification_prompt"
+    template_params: {}
+    cache_system_prompt: True
+
+  - name: "gemini-2.5-pro-reasoning-pt"
+    llm: "gemini/gemini-2.5-pro"
+    generation_schema: "scam_classification_reasoning_gemini_2.5"
+    template_name: "pt_based_analytical_classification_prompt"
+    template_params: {}
+    cache_system_prompt: True
+
+  - name: "claude-haiku-4.5-reasoning"
+    llm: "anthropic/claude-haiku-4-5-20251001"
+    generation_schema: "claude_4_reasoning"
+    template_name: "simple_classification_prompt"
+    template_params: {}
+    cache_system_prompt: True
+
+  - name: "claude-haiku-4.5-reasoning-pt"
+    llm: "anthropic/claude-haiku-4-5-20251001"
+    generation_schema: "claude_4_reasoning"
+    template_name: "pt_based_analytical_classification_prompt"
+    template_params: {}
+    cache_system_prompt: True
+
+  # Table 1's teacher row (gpt-oss-120b with the plain prompt, like the commercial rows); not in Figure 3
+  - name: "gpt-oss-120b-reasoning"
+    llm: "ollama/gpt-oss:120b"
+    generation_schema: "scam_classification_reasoning"
+    template_name: "simple_classification_prompt"
+    template_params: {}
+    cache_system_prompt: True

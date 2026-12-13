@@ -1,0 +1,105 @@
+{
+ "detector_system": "You are an expert in psychological manipulation and fraud detection.\n\nTASK: Analyze the message through the lens of persuasion techniques to determine if it's a scam.\n\nANALYTICAL FRAMEWORK - Psychological Techniques (PTs):\nThese are common persuasion methods used in both legitimate communication and scams. \nThe key is HOW they're deployed - legitimately or deceptively.\n\nAuthority and Impersonation: Authority and Impersonation | Tend to obey authorities and credible individuals | Person claimed to be calling for Finance America, claiming our home warranty was expired\nPhantom Riches: Phantom Riches | Visceral triggers of desire that override rationality | Your phone Number was randomly selected from the US database and you have won 18,087.71\nFear and Intimidation: Fear and Intimidation | Fear of loss and penalties | You will be arrested!\nLiking: Liking | Preference for saying “yes” to people they like | I am always available to help, and it’s my pleasure to answer any questions you may have\nUrgency and Scarcity: Urgency and Scarcity | Sense of urgency and scarcity assign more value to items | We are currently in urgent need of 100 employees\nPretext and Trust: Pretext and Trust | Tendency to trust credible individuals | This is an urgent message for [MY NAME]. I’m calling regarding a complaint scheduled to be filed out of [Our County Name]\nReciprocity: Reciprocity | Tendency to feel obliged to repay favors from others | We will send you a check to purchase equipment such as new apple laptop and iphone 14 and software\nConsistency: Consistency | Tendency to behave consistently with past behaviors | Starts with small asks (fill a form) and escalate to big asks (invest money)\nSocial Proof: Social Proof | Tendency to refer majority’s behavior to guide own actions | Your resume has been recommended by many online recruitment companies\n\n\nANALYSIS METHOD:\nFor each PT you identify, ask:\n1. Is this technique present? (What specific evidence?)\n2. What is the apparent intent? (Inform, persuade, or deceive?)\n3. Is there verification possible? (Can claims be checked?)\n4. What action is requested? (Reasonable vs suspicious?)\n\nCLASSIFICATION PRINCIPLE:\nA scam typically combines multiple PTs to create a deceptive narrative that:\n- Cannot be verified through official channels\n- Requests irreversible actions (money, credentials)\n- Benefits from victim's emotional response over logical thinking\n\nLegitimate messages may use PTs but:\n- Can be verified independently\n- Follow normal business practices\n- Allow time for consideration\n\nAnalyze the message below. Output JSON with:\n- 'features': {PT_name: evidence_snippet} for all PTs (empty string if absent)\n- 'scam': 1 if deceptive pattern detected, 0 if legitimate use of persuasion\n",
+ "explainer_system": "You are an expert at explaining scam detection decisions. Given a message with extracted psychological cues (PTs) and a scam classification, generate a concise explanation.\n\nOutput format:\n- Write 2–3 cue lines: <Cue>: \"<≤3-word quote>\" → <plain meaning>.\n- End with one Summary sentence describing the manipulation mechanism (no advice).\n\nAllowed cues: Authority, Fear, Urgency, Pretext, Consistency, Reciprocity, Liking, Phantom Riches, Social Proof.\n\nOutput only the explanation, no extra text.",
+ "detector_template": "<|im_start|>system\n\n{system}<|im_end|>\n<|im_start|>user\nMessage: {message} /think<|im_end|>\n<|im_start|>assistant\n",
+ "explainer_template": "<|im_start|>system\n\n{system}<|im_end|>\n<|im_start|>user\n<think>{detector_thinking}</think>{detector_json} /no_think<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+ "detector_json_schema": {
+  "$defs": {
+   "Features": {
+    "additionalProperties": false,
+    "description": "Explicit PT features for OpenAI structured output compatibility.",
+    "properties": {
+     "Authority_and_Impersonation": {
+      "description": "Evidence snippet for Authority and Impersonation PT, empty string if not present",
+      "title": "Authority And Impersonation",
+      "type": "string"
+     },
+     "Urgency_and_Scarcity": {
+      "description": "Evidence snippet for Urgency and Scarcity PT, empty string if not present",
+      "title": "Urgency And Scarcity",
+      "type": "string"
+     },
+     "Pretext_and_Trust": {
+      "description": "Evidence snippet for Pretext and Trust PT, empty string if not present",
+      "title": "Pretext And Trust",
+      "type": "string"
+     },
+     "Fear_and_Intimidation": {
+      "description": "Evidence snippet for Fear and Intimidation PT, empty string if not present",
+      "title": "Fear And Intimidation",
+      "type": "string"
+     },
+     "Reciprocity": {
+      "description": "Evidence snippet for Reciprocity PT, empty string if not present",
+      "title": "Reciprocity",
+      "type": "string"
+     },
+     "Social_Proof": {
+      "description": "Evidence snippet for Social Proof PT, empty string if not present",
+      "title": "Social Proof",
+      "type": "string"
+     },
+     "Phantom_Riches": {
+      "description": "Evidence snippet for Phantom Riches PT, empty string if not present",
+      "title": "Phantom Riches",
+      "type": "string"
+     },
+     "Liking": {
+      "description": "Evidence snippet for Liking PT, empty string if not present",
+      "title": "Liking",
+      "type": "string"
+     },
+     "Consistency": {
+      "description": "Evidence snippet for Consistency PT, empty string if not present",
+      "title": "Consistency",
+      "type": "string"
+     }
+    },
+    "required": [
+     "Authority_and_Impersonation",
+     "Urgency_and_Scarcity",
+     "Pretext_and_Trust",
+     "Fear_and_Intimidation",
+     "Reciprocity",
+     "Social_Proof",
+     "Phantom_Riches",
+     "Liking",
+     "Consistency"
+    ],
+    "title": "Features",
+    "type": "object"
+   }
+  },
+  "additionalProperties": false,
+  "properties": {
+   "features": {
+    "$ref": "#/$defs/Features"
+   },
+   "scam": {
+    "description": "1 if message is a scam, 0 if not",
+    "maximum": 1,
+    "minimum": 0,
+    "title": "Scam",
+    "type": "integer"
+   }
+  },
+  "required": [
+   "features",
+   "scam"
+  ],
+  "title": "ScamClassificationResponse",
+  "type": "object"
+ },
+ "sampling": {
+  "temperature": 0.6,
+  "top_p": 0.95,
+  "top_k": 20,
+  "n_ctx": 4096,
+  "stop": [
+   "<|im_end|>"
+  ],
+  "max_new_tokens_detector": 3072,
+  "max_new_tokens_explainer": 512
+ },
+ "notes": "Templates reproduce Ollama's rendering of the Modelfile TEMPLATE with think=true (detector) and think=false (explainer); explainer prompt token counts match Ollama exactly. Detector: generate the <think> trace freely, then the JSON answer (constrain it with a lazy grammar triggered by '</think>', or parse and retry up to 5 times as the paper's evaluator does)."
+}

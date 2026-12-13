@@ -1,0 +1,4 @@
+# vLLM server for `--backend vllm` (Python 3.11). The evaluation client stays in .venv-ae.
+vllm==0.28.0
+gguf==0.19.0
+accelerate==1.16.0
