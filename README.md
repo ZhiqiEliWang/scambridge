@@ -17,9 +17,9 @@ Use Bash on Linux x86-64 (tested on Ubuntu 24.04) with curl and internet access.
 bash setup.sh && bash main_exp_scripts/all_results.sh --no-romance
 ```
 
-**Full evaluation with Romance.** We purchased the 500 legitimate conversations in the Romance dataset from SwipeStats. The terms of our purchase allow research use but do not explicitly permit public redistribution. We therefore exclude these conversations from the public Zenodo archive and share them with authorized reviewers through Proton Drive.
+**Full evaluation with Romance.** We purchased the 500 legitimate conversations in the Romance dataset from SwipeStats. The terms of our purchase allow research use but do not explicitly permit public redistribution. We therefore store these conversations and the associated model outputs in a [restricted Zenodo record](https://zenodo.org/records/25156471).
 
-Read [the data-use notice](DATA_LICENSES.md) and use the private link supplied to reviewers to download `scambridge-romance.tar.gz` to `~/Downloads`. Run these commands from the project root in a private working copy.
+The public record describes the dataset. **Downloading the patch requires the private Zenodo access link supplied separately to authorized reviewers.** Read [the data-use notice](DATA_LICENSES.md), use that link to save `scambridge-romance.tar.gz` to `~/Downloads`, then run these commands from the project root in a private working copy.
 
 ```bash
 bash setup.sh &&
