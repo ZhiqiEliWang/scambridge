@@ -1,0 +1,5 @@
+build/
+Frameworks/
+mac_check_runs/
+xcuserdata/
+*.xcuserstate

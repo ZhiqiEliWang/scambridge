@@ -1,0 +1,25 @@
+configs:
+  - name: "psyscam_test_gpt-5.1"
+    dataset: "psyscam_test"
+    dir: "results/evals/fine_tune_vs_non_finetune_psyscam_test"
+    vanilla_prompt: "gpt-5.1-no-reasoning.jsonl"
+    pt_prompt: "gpt-5.1-no-reasoning-pt.jsonl"
+    reasoning_vanilla_prompt: "gpt-5.1-reasoning.jsonl"
+    reasoning_pt_prompt: "gpt-5.1-reasoning-pt.jsonl"
+
+  - name: "ephishllm_english_gpt-5.1"
+    dataset: "ephishllm_english"
+    dir: "results/evals/fine_tune_vs_non_finetune_ephishllm_english_1000"
+    vanilla_prompt: "gpt-5.1-no-reasoning.jsonl"
+    pt_prompt: "gpt-5.1-no-reasoning-pt.jsonl"
+    reasoning_vanilla_prompt: "gpt-5.1-reasoning.jsonl"
+    reasoning_pt_prompt: "gpt-5.1-reasoning-pt.jsonl"
+
+
+  - name: "romance_scams_gpt-5.1"
+    dataset: "romance_scams"
+    dir: "results/evals/fine_tune_vs_non_finetune_romance_scams"
+    vanilla_prompt: "gpt-5.1-no-reasoning.jsonl"
+    pt_prompt: "gpt-5.1-no-reasoning-pt.jsonl"
+    reasoning_vanilla_prompt: "gpt-5.1-reasoning.jsonl"
+    reasoning_pt_prompt: "gpt-5.1-reasoning-pt.jsonl"

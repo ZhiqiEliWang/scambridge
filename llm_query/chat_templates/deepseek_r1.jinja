@@ -1,0 +1,14 @@
+{#- Renders the prompt exactly as the Ollama template of deepseek-r1:1.5b-qwen-distill and of our
+    DeepSeek-R1 checkpoints does (system and user turns only). -#}
+{{- bos_token -}}
+{%- for m in messages if m.role == 'system' -%}{{ m.content }}{%- endfor -%}
+{%- for m in messages -%}
+  {%- if m.role == 'user' %}<｜User｜>{{ m.content }}
+  {%- elif m.role == 'assistant' %}<｜Assistant｜>{{ m.content }}{% if not loop.last %}<｜end▁of▁sentence｜>{% endif %}
+  {%- endif -%}
+{%- endfor -%}
+{%- if add_generation_prompt %}<｜Assistant｜>{% if think is defined and not think %}<think>
+
+</think>
+
+{% endif %}{% endif -%}

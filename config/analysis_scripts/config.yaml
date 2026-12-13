@@ -1,0 +1,6 @@
+scam_digger_binary_annotation_dir: data/llm_data/scamdigger_scams_messages_marked_binary_greedy.jsonl
+scam_digger_score_annotation_dir: data/llm_data/scamdigger_scams_messages_marked_score_greedy.jsonl
+synthetics_binary_annotation_dir: data/llm_data/synthetics_ds_messages_marked_binary.jsonl
+synthetics_score_annotation_dir: data/llm_data/synthetics_ds_messages_marked_score.jsonl
+synthetics_scam_scenario_dir: data/llm_data/synthetic_ds/scam_scenarios1000.json
+output_dir: results/analysis_scripts/binary_vs_score

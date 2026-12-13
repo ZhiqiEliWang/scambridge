@@ -1,0 +1,4 @@
+# SVM and RoBERTa baselines for Table 2, installed in .venv by setup.sh --baselines.
+torch==2.8.0
+transformers==4.51.3
+accelerate==1.10.1
